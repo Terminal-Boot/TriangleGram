@@ -1,0 +1,28 @@
+#pragma once
+
+namespace Window {
+class SessionController;
+}
+
+namespace Ui {
+class RpWidget;
+}
+
+namespace Api {
+
+class RemoveComplexChatFilter final {
+public:
+	RemoveComplexChatFilter();
+
+	void request(
+		base::weak_qptr<Ui::RpWidget> widget,
+		base::weak_ptr<Window::SessionController> weak,
+		FilterId id);
+
+private:
+	FilterId _removingId = 0;
+	mtpRequestId _removingRequestId = 0;
+
+};
+
+}

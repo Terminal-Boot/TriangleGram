@@ -1,0 +1,30 @@
+#pragma once
+
+#include "editor/editor_message_source.h"
+
+namespace ChatHelpers {
+class Show;
+}
+
+namespace Ui {
+class BoxContent;
+}
+
+namespace Editor {
+
+struct LinkBoxResult {
+	std::shared_ptr<MessageSource> message;
+	std::optional<LinkPreview> pill;
+	bool dark = false;
+};
+
+struct LinkBoxArgs {
+	std::shared_ptr<ChatHelpers::Show> show;
+	QString url;
+	std::optional<LinkPreview> editing;
+	Fn<void(LinkBoxResult)> done;
+};
+
+[[nodiscard]] object_ptr<Ui::BoxContent> LinkBox(LinkBoxArgs &&args);
+
+}

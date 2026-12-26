@@ -1,0 +1,57 @@
+#pragma once
+
+namespace Dialogs {
+class Key;
+}
+
+namespace Window {
+class SessionController;
+}
+
+namespace Api {
+enum class SearchFilter;
+}
+
+namespace Ui {
+class RpWidget;
+}
+
+class History;
+
+namespace HistoryView {
+
+class ComposeSearch final {
+public:
+	ComposeSearch(
+		not_null<Ui::RpWidget*> parent,
+		not_null<Window::SessionController*> window,
+		not_null<History*> history,
+		PeerData *from = nullptr,
+		const QString &query = QString());
+	~ComposeSearch();
+
+	void hideAnimated();
+	void setInnerFocus();
+	void setQuery(const QString &query);
+
+	void setTopMsgId(MsgId topMsgId);
+	void setSearchFilter(Api::SearchFilter filter);
+	void setCalendarChat(const Dialogs::Key &chat);
+	void setCalendarJumpHandler(Fn<void(FullMsgId, Fn<void()>)> jump);
+
+	struct Activation {
+		not_null<HistoryItem*> item;
+		QString query;
+	};
+	[[nodiscard]] rpl::producer<Activation> activations() const;
+	[[nodiscard]] rpl::producer<> destroyRequests() const;
+
+	[[nodiscard]] rpl::lifetime &lifetime();
+
+private:
+	class Inner;
+	const std::unique_ptr<Inner> _inner;
+
+};
+
+}

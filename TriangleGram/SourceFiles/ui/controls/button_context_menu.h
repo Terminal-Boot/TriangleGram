@@ -1,0 +1,21 @@
+#pragma once
+
+namespace style {
+struct PopupMenu;
+}
+
+namespace Ui {
+
+class PopupMenu;
+class RippleButton;
+
+void KeepHoveredWhileShown(
+	not_null<RippleButton*> button,
+	not_null<PopupMenu*> menu);
+
+void SetupButtonContextMenu(
+	not_null<RippleButton*> button,
+	not_null<const style::PopupMenu*> st,
+	Fn<void(not_null<PopupMenu*>)> fill);
+
+}

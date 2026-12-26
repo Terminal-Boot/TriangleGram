@@ -1,0 +1,40 @@
+#pragma once
+
+#include "ui/platform/ui_platform_utility.h"
+#include "base/platform/base_platform_info.h"
+#include <QtCore/QPoint>
+
+namespace Ui {
+namespace Platform {
+
+inline bool TranslucentWindowsSupported() {
+	return true;
+}
+
+inline void ClearTransientParent(not_null<QWidget*> widget) {
+}
+
+inline void SetForeignTransientParent(
+		not_null<QWidget*> widget,
+		const ForeignParent &parent) {
+}
+
+inline constexpr bool UseMainQueueGeneric() {
+	return ::Platform::IsMacStoreBuild();
+}
+
+inline bool WindowMarginsSupported() {
+	return false;
+}
+
+inline void SetWindowMargins(not_null<QWidget*> widget, const QMargins &margins) {
+}
+
+inline void ShowWindowMenu(not_null<QWidget*> widget, const QPoint &point) {
+}
+
+inline void FixPopupMenuNativeEmojiPopup(not_null<PopupMenu*> menu) {
+}
+
+}
+}

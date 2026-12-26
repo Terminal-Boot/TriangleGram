@@ -1,0 +1,19 @@
+#pragma once
+
+#include "ui/widgets/menu/menu_add_action_callback.h"
+
+class DocumentData;
+
+namespace ChatHelpers {
+class Show;
+}
+
+namespace EmojiStatusMenu {
+
+void AddSetAsStatusAction(
+	const Ui::Menu::MenuCallback &addAction,
+	std::shared_ptr<ChatHelpers::Show> show,
+	not_null<DocumentData*> document,
+	const style::icon *icon);
+
+}

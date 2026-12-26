@@ -1,0 +1,43 @@
+
+#pragma once
+
+namespace Data::Passkey {
+struct RegisterData;
+struct LoginData;
+}
+
+namespace Platform::WebAuthn {
+
+enum class Error {
+	None,
+	Cancelled,
+	UnsignedBuild,
+	Other,
+};
+
+struct LoginResult {
+	QByteArray clientDataJSON;
+	QByteArray credentialId;
+	QByteArray authenticatorData;
+	QByteArray signature;
+	QByteArray userHandle;
+	Error error = Error::None;
+};
+
+struct RegisterResult {
+	QByteArray credentialId;
+	QByteArray attestationObject;
+	QByteArray clientDataJSON;
+	bool success = false;
+	Error error = Error::None;
+};
+
+[[nodiscard]] bool IsSupported();
+void RegisterKey(
+	const Data::Passkey::RegisterData &data,
+	Fn<void(RegisterResult result)> callback);
+void Login(
+	const Data::Passkey::LoginData &data,
+	Fn<void(LoginResult result)> callback);
+
+}

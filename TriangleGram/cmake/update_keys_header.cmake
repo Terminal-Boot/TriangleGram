@@ -1,0 +1,20 @@
+
+
+function(append_array name file)
+    file(READ ${file} content HEX)
+    string(REGEX REPLACE "([0-9a-f][0-9a-f])" "0x\\1," content "${content}")
+    string(REGEX REPLACE
+        "(0x[0-9a-f][0-9a-f],0x[0-9a-f][0-9a-f],0x[0-9a-f][0-9a-f],0x[0-9a-f][0-9a-f],0x[0-9a-f][0-9a-f],0x[0-9a-f][0-9a-f],0x[0-9a-f][0-9a-f],0x[0-9a-f][0-9a-f],0x[0-9a-f][0-9a-f],0x[0-9a-f][0-9a-f],0x[0-9a-f][0-9a-f],0x[0-9a-f][0-9a-f],)"
+        "\\1\n"
+        content
+        "${content}")
+    set(result "${result}inline constexpr unsigned char ${name}[] = {\n${content}\n};\n\n" PARENT_SCOPE)
+endfunction()
+
+set(result "// This file was generated from TriangleGram/Resources/update/,\n// see TriangleGram/cmake/update_keys_header.cmake.\n#pragma once\n\nnamespace Core::Updates::details {\n\n")
+append_array(kRootPublicKeyPem ${root_pem})
+append_array(kEmbeddedManifest ${manifest})
+append_array(kEmbeddedManifestSig ${manifest_sig})
+set(result "${result}} // namespace Core::Updates::details\n")
+
+file(WRITE ${output} "${result}")

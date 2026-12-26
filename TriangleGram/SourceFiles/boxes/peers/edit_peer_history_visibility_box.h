@@ -1,0 +1,16 @@
+#pragma once
+
+namespace Ui {
+class GenericBox;
+}
+
+enum class HistoryVisibility {
+	Visible,
+	Hidden,
+};
+
+void EditPeerHistoryVisibilityBox(
+	not_null<Ui::GenericBox*> box,
+	bool isLegacy,
+	Fn<void(HistoryVisibility)> savedCallback,
+	HistoryVisibility historyVisibilitySavedValue);

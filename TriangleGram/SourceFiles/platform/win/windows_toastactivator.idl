@@ -1,0 +1,25 @@
+
+
+import "oaidl.idl";
+import "ocidl.idl";
+
+typedef struct _NOTIFICATION_USER_INPUT_DATA
+{
+	LPCWSTR Key;
+	LPCWSTR Value;
+} NOTIFICATION_USER_INPUT_DATA;
+
+[
+	object,
+	uuid("53E31837-6600-4A81-9395-75CFFE746F94"),
+	pointer_default(ref)
+]
+
+interface INotificationActivationCallback : IUnknown
+{
+	HRESULT Activate(
+		[in, string] LPCWSTR appUserModelId,
+		[in, string] LPCWSTR arguments,
+		[in, size_is(count), unique] const NOTIFICATION_USER_INPUT_DATA* data,
+		[in] ULONG count);
+};

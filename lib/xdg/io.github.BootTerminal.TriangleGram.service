@@ -1,0 +1,3 @@
+[D-BUS Service]
+Name=io.github.BootTerminal.TriangleGram
+Exec=@CMAKE_INSTALL_FULL_BINDIR@/TriangleGram

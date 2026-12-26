@@ -1,0 +1,29 @@
+#pragma once
+
+#include "base/unique_qptr.h"
+
+namespace Webrtc {
+class Environment;
+struct DeviceResolvedId;
+enum class DeviceType : uchar;
+}
+
+namespace Ui {
+class RpWidget;
+class PopupMenu;
+}
+
+namespace Calls {
+
+struct DeviceSelection {
+	Webrtc::DeviceType type;
+	rpl::producer<Webrtc::DeviceResolvedId> chosen;
+};
+
+[[nodiscard]] base::unique_qptr<Ui::PopupMenu> MakeDeviceSelectionMenu(
+	not_null<Ui::RpWidget*> parent,
+	not_null<Webrtc::Environment*> environment,
+	std::vector<DeviceSelection> types,
+	Fn<void(Webrtc::DeviceType, QString)> choose);
+
+}

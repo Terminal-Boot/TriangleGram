@@ -1,0 +1,63 @@
+#pragma once
+
+#include "data/data_photo.h"
+
+class FileLoader;
+
+namespace Data {
+
+class PhotoMedia final {
+public:
+	explicit PhotoMedia(not_null<PhotoData*> owner);
+	~PhotoMedia();
+
+	[[nodiscard]] not_null<PhotoData*> owner() const;
+
+	[[nodiscard]] Image *thumbnailInline() const;
+
+	[[nodiscard]] Image *image(PhotoSize size) const;
+	[[nodiscard]] QByteArray imageBytes(PhotoSize size) const;
+	[[nodiscard]] QSize size(PhotoSize size) const;
+	void wanted(PhotoSize size, Data::FileOrigin origin);
+	void set(
+		PhotoSize size,
+		PhotoSize goodFor,
+		QImage image,
+		QByteArray bytes);
+
+	[[nodiscard]] QByteArray videoContent(PhotoSize size) const;
+	[[nodiscard]] QSize videoSize(PhotoSize size) const;
+	void videoWanted(PhotoSize size, Data::FileOrigin origin);
+	void setVideo(PhotoSize size, QByteArray content);
+
+	[[nodiscard]] bool loaded() const;
+	[[nodiscard]] float64 progress() const;
+
+	[[nodiscard]] bool autoLoadThumbnailAllowed(
+		not_null<PeerData*> peer) const;
+	void automaticLoad(FileOrigin origin, const HistoryItem *item);
+	void automaticLoad(FileOrigin origin, not_null<PeerData*> peer);
+
+	void collectLocalData(not_null<PhotoMedia*> local);
+
+	bool saveToFile(const QString &path);
+	bool setToClipboard();
+
+private:
+	struct PhotoImage {
+		std::unique_ptr<Image> data;
+		QByteArray bytes;
+		PhotoSize goodFor = PhotoSize();
+	};
+
+	const PhotoImage *resolveLoadedImage(PhotoSize size) const;
+
+	const not_null<PhotoData*> _owner;
+	mutable std::unique_ptr<Image> _inlineThumbnail;
+	std::array<PhotoImage, kPhotoSizeCount> _images;
+	QByteArray _videoBytesSmall;
+	QByteArray _videoBytesLarge;
+
+};
+
+}

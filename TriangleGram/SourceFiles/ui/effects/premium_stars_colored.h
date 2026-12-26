@@ -1,0 +1,50 @@
+#pragma once
+
+#include "ui/effects/premium_stars.h"
+
+namespace Ui {
+class RpWidget;
+}
+
+namespace Ui::Text {
+class CustomEmoji;
+}
+
+namespace Ui::Premium {
+
+class ColoredMiniStars final {
+public:
+	ColoredMiniStars(
+		not_null<Ui::RpWidget*> parent,
+		bool optimizeUpdate,
+		MiniStarsType type = MiniStarsType::MonoStars);
+	ColoredMiniStars(Fn<void(const QRect &)> update, MiniStarsType type);
+
+	void setSize(const QSize &size);
+	void setPosition(QPoint position);
+	void setColorOverride(std::optional<QGradientStops> stops);
+	void setCenter(const QRect &rect);
+	void paint(QPainter &p);
+
+	void setPaused(bool paused);
+
+private:
+	MiniStars _ministars;
+	QRectF _ministarsRect;
+	QImage _frame;
+	QImage _mask;
+	QSize _size;
+	QPoint _position;
+	std::optional<QGradientStops> _stopsOverride;
+
+};
+
+[[nodiscard]] std::unique_ptr<Text::CustomEmoji> MakeCollectibleEmoji(
+	QStringView entityData,
+	QColor centerColor,
+	QColor edgeColor,
+	std::unique_ptr<Text::CustomEmoji> inner,
+	Fn<void()> update,
+	int size);
+
+}

@@ -1,0 +1,31 @@
+#include "api/api_bot.h"
+#include "base/weak_ptr.h"
+#include "core/click_handler_types.h"
+#include "data/data_session.h"
+#include "lang/lang_keys.h"
+
+namespace Lang::details {
+
+QString Current(ushort key) {
+	return GetOriginalValue(key);
+}
+
+}
+
+namespace Api {
+
+void ActivateRichPageBotButton(
+		ClickHandlerContext context,
+		const HistoryMessageMarkupButton &button) {
+	Unexpected("Api::ActivateRichPageBotButton in td_iv_article_test.");
+}
+
+}
+
+namespace Data {
+
+HistoryItem *Session::message(FullMsgId itemId) const {
+	Unexpected("Data::Session::message in td_iv_article_test.");
+}
+
+}

@@ -1,0 +1,18 @@
+#pragma once
+
+namespace Countries {
+enum class Naming : uchar;
+}
+
+namespace Ui {
+
+class GenericBox;
+
+void SelectCountriesBox(
+	not_null<Ui::GenericBox*> box,
+	const std::vector<QString> &selected,
+	Fn<void(std::vector<QString>)> doneCallback,
+	Fn<bool(int)> checkErrorCallback,
+	Countries::Naming naming);
+
+}

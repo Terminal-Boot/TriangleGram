@@ -1,0 +1,9 @@
+#pragma once
+
+namespace Statistic {
+
+[[nodiscard]] QString LangDayMonthYear(crl::time seconds);
+[[nodiscard]] QString LangDayMonth(crl::time seconds);
+[[nodiscard]] QString LangDetailedDayMonth(crl::time seconds);
+
+}

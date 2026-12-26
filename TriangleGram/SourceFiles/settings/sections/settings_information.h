@@ -1,0 +1,55 @@
+#pragma once
+
+#include "settings/settings_type.h"
+
+class UserData;
+
+namespace Ui {
+class RpWidget;
+class SettingsButton;
+class VerticalLayout;
+struct UnreadBadgeStyle;
+}
+
+namespace Main {
+class Account;
+}
+
+namespace Window {
+class SessionController;
+}
+
+namespace Settings {
+
+[[nodiscard]] Type InformationId();
+
+struct AccountsEvents {
+	rpl::producer<> closeRequests;
+	QPointer<Ui::RpWidget> addAccountButton;
+};
+AccountsEvents SetupAccounts(
+	not_null<Ui::VerticalLayout*> container,
+	not_null<Window::SessionController*> controller);
+
+void UpdatePhotoLocally(not_null<UserData*> user, const QImage &image);
+
+namespace Badge {
+
+[[nodiscard]] Ui::UnreadBadgeStyle Style();
+
+struct UnreadBadge {
+	int count = 0;
+	bool muted = false;
+};
+[[nodiscard]] not_null<Ui::RpWidget*> AddRight(
+	not_null<Ui::SettingsButton*> button,
+	int rightPadding = 0);
+[[nodiscard]] not_null<Ui::RpWidget*> CreateUnread(
+	not_null<Ui::RpWidget*> container,
+	rpl::producer<UnreadBadge> value);
+void AddUnread(
+	not_null<Ui::SettingsButton*> button,
+	rpl::producer<UnreadBadge> value);
+
+}
+}

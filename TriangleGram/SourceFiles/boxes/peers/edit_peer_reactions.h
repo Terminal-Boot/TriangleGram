@@ -1,0 +1,35 @@
+#pragma once
+
+#include "data/data_peer.h"
+
+namespace Data {
+struct Reaction;
+struct AllowedReactions;
+}
+
+namespace Ui {
+class GenericBox;
+}
+
+namespace Window {
+class SessionNavigation;
+}
+
+struct EditAllowedReactionsArgs {
+	not_null<Window::SessionNavigation*> navigation;
+	int allowedCustomReactions = 0;
+	int customReactionsHardLimit = 0;
+	bool isGroup = false;
+	std::vector<Data::Reaction> list;
+	Data::AllowedReactions allowed;
+	Fn<void(int required)> askForBoosts;
+	Fn<void(const Data::AllowedReactions &)> save;
+};
+
+void EditAllowedReactionsBox(
+	not_null<Ui::GenericBox*> box,
+	EditAllowedReactionsArgs &&args);
+
+void SaveAllowedReactions(
+	not_null<PeerData*> peer,
+	const Data::AllowedReactions &allowed);

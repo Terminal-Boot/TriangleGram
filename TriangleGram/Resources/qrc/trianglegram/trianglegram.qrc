@@ -1,0 +1,38 @@
+<RCC>
+    <qresource prefix="/gui">
+		<file alias="art/plengine-sm.png">../../art/plengine-sm.png</file>
+        <file alias="art/trianglegram/alt/app.svg">../../art/trianglegram/alt/app.svg</file>
+        <file alias="art/trianglegram/alt/app_icon.ico">../../art/trianglegram/alt/app_icon.ico</file>
+        <file alias="art/trianglegram/bard/app.svg">../../art/trianglegram/bard/app.svg</file>
+        <file alias="art/trianglegram/bard/app_icon.ico">../../art/trianglegram/bard/app_icon.ico</file>
+        <file alias="art/trianglegram/chibi/app.png">../../art/trianglegram/chibi/app.png</file>
+        <file alias="art/trianglegram/chibi/app_icon.ico">../../art/trianglegram/chibi/app_icon.ico</file>
+        <file alias="art/trianglegram/chibi2/app.png">../../art/trianglegram/chibi2/app.png</file>
+        <file alias="art/trianglegram/chibi2/app_icon.ico">../../art/trianglegram/chibi2/app_icon.ico</file>
+        <file alias="art/trianglegram/default/app.svg">../../art/trianglegram/default/app.svg</file>
+        <file alias="art/trianglegram/default/app_icon.ico">../../art/trianglegram/default/app_icon.ico</file>
+        <file alias="art/trianglegram/discord/app.svg">../../art/trianglegram/discord/app.svg</file>
+        <file alias="art/trianglegram/discord/app_icon.ico">../../art/trianglegram/discord/app_icon.ico</file>
+        <file alias="art/trianglegram/extera/app.svg">../../art/trianglegram/extera/app.svg</file>
+        <file alias="art/trianglegram/extera/app_icon.ico">../../art/trianglegram/extera/app_icon.ico</file>
+        <file alias="art/trianglegram/extera2/app.svg">../../art/trianglegram/extera2/app.svg</file>
+        <file alias="art/trianglegram/extera2/app_icon.ico">../../art/trianglegram/extera2/app_icon.ico</file>
+        <file alias="art/trianglegram/nothing/app.svg">../../art/trianglegram/nothing/app.svg</file>
+        <file alias="art/trianglegram/nothing/app_icon.ico">../../art/trianglegram/nothing/app_icon.ico</file>
+        <file alias="art/trianglegram/spotify/app.svg">../../art/trianglegram/spotify/app.svg</file>
+        <file alias="art/trianglegram/spotify/app_icon.ico">../../art/trianglegram/spotify/app_icon.ico</file>
+        <file alias="art/trianglegram/win95/app.png">../../art/trianglegram/win95/app.png</file>
+        <file alias="art/trianglegram/win95/app_icon.ico">../../art/trianglegram/win95/app_icon.ico</file>
+        <file alias="art/trianglegram/yaplus/app.svg">../../art/trianglegram/yaplus/app.svg</file>
+        <file alias="art/trianglegram/yaplus/app_icon.ico">../../art/trianglegram/yaplus/app_icon.ico</file>
+        <file alias="art/plengine-sm.png">../../art/plengine-sm.png</file>
+        <file alias="icons/trianglegram/nocover.svg">../../icons/trianglegram/nocover.svg</file>
+        <file alias="icons/trianglegram/donates/boosty.svg">../../icons/trianglegram/donates/boosty.svg</file>
+        <file alias="icons/trianglegram/donates/ton.svg">../../icons/trianglegram/donates/ton.svg</file>
+        <file alias="icons/trianglegram/donates/bitcoin.svg">../../icons/trianglegram/donates/bitcoin.svg</file>
+        <file alias="icons/trianglegram/donates/ethereum.svg">../../icons/trianglegram/donates/ethereum.svg</file>
+        <file alias="icons/trianglegram/donates/solana.svg">../../icons/trianglegram/donates/solana.svg</file>
+        <file alias="icons/trianglegram/donates/tron.svg">../../icons/trianglegram/donates/tron.svg</file>
+        <file alias="icons/trianglegram/donates/support_logo.svg">../../icons/trianglegram/donates/support_logo.svg</file>
+    </qresource>
+</RCC>

@@ -1,0 +1,23 @@
+#pragma once
+
+template <typename Object>
+class object_ptr;
+
+class DocumentData;
+
+namespace Ui {
+class RpWidget;
+}
+
+namespace UserpicBuilder {
+
+template <typename Result>
+struct BothWayCommunication;
+
+[[nodiscard]] object_ptr<Ui::RpWidget> CreateGradientEditor(
+	not_null<Ui::RpWidget*> parent,
+	DocumentData *document,
+	std::vector<QColor> startColors,
+	BothWayCommunication<std::vector<QColor>> communication);
+
+}

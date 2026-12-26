@@ -1,0 +1,19 @@
+#pragma once
+
+namespace Storage {
+
+using CollectGoodFiles = Fn<void(FnMut<void(base::flat_set<QString>&&)>)>;
+
+void ClearLegacyFiles(const QString &base, CollectGoodFiles filter);
+
+namespace details {
+
+std::vector<QString> CollectFiles(
+	const QString &base,
+	size_type limit,
+	const base::flat_set<QString> &skip);
+
+bool RemoveLegacyFile(const QString &path);
+
+}
+}

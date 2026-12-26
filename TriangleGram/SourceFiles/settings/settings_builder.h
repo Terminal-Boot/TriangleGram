@@ -1,0 +1,272 @@
+#pragma once
+
+#include "api/api_user_privacy.h"
+#include "base/object_ptr.h"
+#include "settings/settings_common.h"
+#include "settings/settings_type.h"
+
+#include <variant>
+#include <vector>
+
+class EditPrivacyController;
+
+namespace Ui {
+class RpWidget;
+class VerticalLayout;
+class SettingsButton;
+class Checkbox;
+}
+
+namespace Main {
+class Session;
+}
+
+namespace Window {
+class SessionController;
+}
+
+namespace style {
+struct SettingsButton;
+}
+
+namespace st {
+extern const int &boxRadius;
+}
+
+namespace Ui {
+template <typename Widget>
+class SlideWrap;
+}
+
+namespace tr {
+template <typename ...Tags>
+struct phrase;
+}
+
+namespace Settings::Builder {
+
+class SectionBuilder;
+
+enum class SearchEntryCheckIcon {
+	None,
+	Checked,
+	Unchecked,
+};
+struct SearchEntry {
+	QString id;
+	QStringList altIds;
+	QString title;
+	QStringList keywords;
+	Type section;
+	IconDescriptor icon;
+	SearchEntryCheckIcon checkIcon = SearchEntryCheckIcon::None;
+	QString deeplink;
+
+	explicit operator bool() const {
+		return !id.isEmpty();
+	}
+};
+
+using SearchEntriesIndexer = Fn<std::vector<SearchEntry>(
+	not_null<::Main::Session*> session)>;
+
+struct SearchIndexerEntry {
+	Type sectionId;
+	SearchEntriesIndexer indexer;
+};
+
+using SectionTitle = std::variant<
+	not_null<const tr::phrase<>*>,
+	QString>;
+
+struct SectionMeta {
+	Type id;
+	Type parentId;
+	SectionTitle title;
+	not_null<const style::icon*> icon;
+};
+
+class SearchRegistry {
+public:
+	static SearchRegistry &Instance();
+
+	void add(
+		not_null<const SectionMeta*> meta,
+		SearchEntriesIndexer indexer);
+
+	[[nodiscard]] std::vector<SearchEntry> collectAll(
+		not_null<::Main::Session*> session) const;
+
+	[[nodiscard]] QString sectionTitle(Type sectionId) const;
+	[[nodiscard]] QString sectionPath(
+		Type sectionId,
+		bool parentsOnly = false) const;
+
+private:
+	std::vector<SearchIndexerEntry> _indexers;
+	base::flat_map<Type, const SectionMeta*> _sections;
+
+};
+
+
+__declspec(dllexport) class BuildHelper {
+public:
+	BuildHelper(SectionMeta &&meta, FnMut<void(SectionBuilder&)> method);
+
+	const SectionBuildMethod build;
+
+	[[nodiscard]] std::vector<SearchEntry> index(
+		not_null<::Main::Session*> session) const;
+
+private:
+	const SectionMeta _meta;
+	mutable FnMut<void(SectionBuilder &)> _method;
+
+};
+
+struct WidgetContext {
+	not_null<Ui::VerticalLayout*> container;
+	not_null<Window::SessionController*> controller;
+	Fn<void(Type)> showOther;
+	Fn<bool()> isPaused;
+	HighlightRegistry *highlights = nullptr;
+};
+
+struct SearchContext {
+	Type sectionId;
+	not_null<::Main::Session*> session;
+	not_null<std::vector<SearchEntry>*> entries;
+};
+
+using BuildContext = std::variant<WidgetContext, SearchContext>;
+
+__declspec(dllexport) class SectionBuilder {
+public:
+	explicit SectionBuilder(BuildContext context);
+
+	void add(FnMut<void(const BuildContext &ctx)> method);
+
+	using ToggledScopePtr = not_null<Ui::SlideWrap<Ui::VerticalLayout>*>;
+	__declspec(dllexport) Ui::VerticalLayout *scope(
+		FnMut<void()> method,
+		rpl::producer<bool> shown = nullptr,
+		FnMut<void(ToggledScopePtr)> hook = nullptr);
+
+	struct WidgetToAdd {
+		object_ptr<Ui::RpWidget> widget = { nullptr };
+		QMargins margin;
+		style::align align = style::al_left;
+		HighlightArgs highlight;
+
+		explicit operator bool() const {
+			return widget != nullptr;
+		}
+	};
+	__declspec(dllexport) Ui::RpWidget *add(
+		FnMut<WidgetToAdd(const WidgetContext &ctx)> widget,
+		FnMut<SearchEntry()> search = nullptr);
+
+	struct ControlArgs {
+		Fn<object_ptr<Ui::RpWidget>(not_null<Ui::VerticalLayout*>)> factory;
+		QString id;
+		QStringList altIds;
+		rpl::producer<QString> title;
+		style::margins margin;
+		style::align align = style::al_left;
+		HighlightArgs highlight;
+		rpl::producer<bool> shown;
+
+		QStringList keywords;
+		IconDescriptor searchIcon;
+		SearchEntryCheckIcon searchCheckIcon = SearchEntryCheckIcon::None;
+	};
+	__declspec(dllexport) Ui::RpWidget *addControl(ControlArgs &&args);
+
+	struct ButtonArgs {
+		QString id;
+		QStringList altIds;
+		rpl::producer<QString> title;
+		const style::SettingsButton *st = nullptr;
+		IconDescriptor icon;
+		Ui::VerticalLayout *container = nullptr;
+		rpl::producer<QString> label;
+		rpl::producer<bool> toggled;
+		Fn<void()> onClick;
+		QStringList keywords;
+		HighlightArgs highlight;
+		rpl::producer<bool> shown;
+	};
+	__declspec(dllexport) Ui::SettingsButton *addButton(ButtonArgs &&args);
+
+	struct SectionArgs {
+		QStringList altIds;
+		rpl::producer<QString> title;
+		Type targetSection;
+		IconDescriptor icon;
+		QStringList keywords;
+	};
+	__declspec(dllexport) Ui::SettingsButton *addSectionButton(SectionArgs &&args);
+
+	struct PremiumButtonArgs {
+		QString id;
+		QStringList altIds;
+		rpl::producer<QString> title;
+		rpl::producer<QString> label;
+		bool credits = false;
+		Fn<void()> onClick;
+		QStringList keywords;
+	};
+	__declspec(dllexport) Ui::SettingsButton *addPremiumButton(PremiumButtonArgs &&args);
+
+	struct PrivacyButtonArgs {
+		QString id;
+		QStringList altIds;
+		rpl::producer<QString> title;
+		Api::UserPrivacy::Key key;
+		Fn<std::unique_ptr<EditPrivacyController>()> controllerFactory;
+		bool premium = false;
+		QStringList keywords;
+	};
+	__declspec(dllexport) Ui::SettingsButton *addPrivacyButton(PrivacyButtonArgs &&args);
+
+	struct CheckboxArgs {
+		QString id;
+		QStringList altIds;
+		rpl::producer<QString> title;
+		bool checked = false;
+		QStringList keywords;
+		HighlightArgs highlight = { .radius = st::boxRadius };
+		rpl::producer<bool> shown;
+	};
+	__declspec(dllexport) Ui::Checkbox *addCheckbox(CheckboxArgs &&args);
+
+	struct SubsectionTitleArgs {
+		QString id;
+		QStringList altIds;
+		rpl::producer<QString> title;
+		QStringList keywords;
+	};
+	__declspec(dllexport) void addSubsectionTitle(SubsectionTitleArgs &&args);
+	__declspec(dllexport) void addSubsectionTitle(rpl::producer<QString> text);
+	__declspec(dllexport) void addDivider();
+	__declspec(dllexport) void addDividerText(rpl::producer<QString> text);
+	__declspec(dllexport) void addSkip();
+	__declspec(dllexport) void addSkip(int height);
+
+	__declspec(dllexport) [[nodiscard]] Ui::VerticalLayout *container() const;
+	__declspec(dllexport) [[nodiscard]] Window::SessionController *controller() const;
+	__declspec(dllexport) [[nodiscard]] not_null<::Main::Session*> session() const;
+	__declspec(dllexport) [[nodiscard]] Fn<void(Type)> showOther() const;
+	__declspec(dllexport) [[nodiscard]] HighlightRegistry *highlights() const;
+
+private:
+	void registerHighlight(
+		QString id,
+		QWidget *widget,
+		HighlightArgs &&args);
+
+	BuildContext _context;
+
+};
+
+}

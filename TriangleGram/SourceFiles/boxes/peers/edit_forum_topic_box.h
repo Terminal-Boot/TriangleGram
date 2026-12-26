@@ -1,0 +1,34 @@
+#pragma once
+
+#include "ui/layers/generic_box.h"
+
+class History;
+
+namespace Data {
+struct TopicIconDescriptor;
+enum class CustomEmojiSizeTag : uchar;
+}
+
+namespace Ui::Text {
+class CustomEmoji;
+}
+
+namespace Window {
+class SessionController;
+}
+
+void NewForumTopicBox(
+	not_null<Ui::GenericBox*> box,
+	not_null<Window::SessionController*> controller,
+	not_null<History*> forum);
+
+void EditForumTopicBox(
+	not_null<Ui::GenericBox*> box,
+	not_null<Window::SessionController*> controller,
+	not_null<History*> forum,
+	MsgId rootId);
+
+[[nodiscard]] std::unique_ptr<Ui::Text::CustomEmoji> MakeTopicIconEmoji(
+	Data::TopicIconDescriptor descriptor,
+	Fn<void()> repaint,
+	Data::CustomEmojiSizeTag tag);

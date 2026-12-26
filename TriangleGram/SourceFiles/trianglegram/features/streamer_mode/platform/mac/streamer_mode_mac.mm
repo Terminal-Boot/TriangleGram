@@ -1,0 +1,20 @@
+// Copyright @Radolyn, 2026
+
+#include "trianglegram/features/streamer_mode/platform/mac/streamer_mode_mac.h"
+
+#include <QtWidgets/QWidget>
+
+#include <Cocoa/Cocoa.h>
+
+namespace TriangleGramFeatures::StreamerMode::Platform {
+
+void SetWindowCaptureExcluded(
+		not_null<QWidget*> widget,
+		bool excluded) {
+	const auto view = reinterpret_cast<NSView*>(widget->winId());
+	view.window.sharingType = excluded
+		? NSWindowSharingNone
+		: NSWindowSharingReadOnly;
+}
+
+}

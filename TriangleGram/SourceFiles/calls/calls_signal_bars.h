@@ -1,0 +1,30 @@
+#pragma once
+
+#include "ui/rp_widget.h"
+
+namespace style {
+struct CallSignalBars;
+}
+
+namespace Calls {
+
+class Call;
+
+class SignalBars final : public Ui::RpWidget {
+public:
+	SignalBars(
+		QWidget *parent,
+		not_null<Call*> call,
+		const style::CallSignalBars &st);
+
+private:
+	void paintEvent(QPaintEvent *e) override;
+
+	void changed(int count);
+
+	const style::CallSignalBars &_st;
+	int _count = 0;
+
+};
+
+}

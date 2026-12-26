@@ -1,0 +1,31 @@
+#pragma once
+
+#include <QtCore/QLocale>
+
+namespace Spellchecker {
+
+inline constexpr auto kManifestIdScheme = 6;
+
+[[nodiscard]] int LocalIdScheme();
+[[nodiscard]] QString LanguageCode(QLocale::Language language);
+[[nodiscard]] QLocale::Language LanguageFromCode(const QString &code);
+
+[[nodiscard]] int ConvertLangId(int langId, int fromScheme, int toScheme);
+
+[[nodiscard]] inline int LangIdFromManifest(int langId) {
+	return ConvertLangId(langId, kManifestIdScheme, LocalIdScheme());
+}
+
+[[nodiscard]] int RecoverLangIdFromSerialized(quint64 raw, int scheme);
+
+[[nodiscard]] inline int LangIdSchemeForAppVersion(int version) {
+#if defined Q_OS_MAC || defined Q_PROCESSOR_ARM
+	return kManifestIdScheme;
+#else
+	return (version > 0 && version < 7003002) ? 5 : kManifestIdScheme;
+#endif
+}
+
+inline constexpr auto kDictionariesIdSchemePref = "dictionaries_id_scheme";
+
+}

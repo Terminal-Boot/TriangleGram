@@ -1,0 +1,32 @@
+#pragma once
+
+#include "ui/layers/box_content.h"
+
+namespace Main {
+class Session;
+}
+
+namespace Data {
+namespace AutoDownload {
+enum class Source;
+}
+}
+
+class AutoDownloadBox : public Ui::BoxContent {
+public:
+	AutoDownloadBox(
+		QWidget*,
+		not_null<Main::Session*> session,
+		Data::AutoDownload::Source source);
+
+protected:
+	void prepare() override;
+
+private:
+	void setupContent();
+
+	const not_null<Main::Session*> _session;
+
+	Data::AutoDownload::Source _source;
+
+};

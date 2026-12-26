@@ -1,0 +1,903 @@
+#include "ffmpeg/ffmpeg_utility.h"
+
+#include "base/algorithm.h"
+#include "base/options.h"
+#include "logs.h"
+
+#if !defined Q_OS_WIN && !defined Q_OS_MAC
+#include "base/platform/linux/base_linux_library.h"
+#include <deque>
+#endif
+
+#include <QImage>
+#include <cmath>
+#include <cstdlib>
+#include <limits>
+#include <new>
+#include <chrono>
+
+#if !defined DESKTOP_APP_DISABLE_PRIVATE_QT_API && defined QT_STATIC
+#include <private/qdrawhelper_p.h>
+#endif
+
+extern "C" {
+#include <libavutil/opt.h>
+#include <libavutil/mathematics.h>
+#include <libavutil/display.h>
+}
+
+#if !defined Q_OS_WIN && !defined Q_OS_MAC
+extern "C" {
+void _libvdpau_so_tramp_resolve_all(void) __attribute__((weak));
+void _libva_drm_so_tramp_resolve_all(void) __attribute__((weak));
+void _libva_x11_so_tramp_resolve_all(void) __attribute__((weak));
+void _libva_so_tramp_resolve_all(void) __attribute__((weak));
+void _libdrm_so_tramp_resolve_all(void) __attribute__((weak));
+}
+#endif
+
+namespace FFmpeg {
+namespace {
+
+constexpr auto kImageFormat = QImage::Format_ARGB32_Premultiplied;
+constexpr auto kMaxScaleByAspectRatio = 16;
+constexpr auto kAvioBlockSize = 4096;
+constexpr auto kMaxFrameStorageBytes = 64 * 1024 * 1024;
+constexpr auto kMaxPixelsPaddingRatio = 32;
+constexpr auto kMaxPixelsFixedPadding = 64 * 1024;
+constexpr auto kTimeUnknown = std::numeric_limits<crl::time>::min();
+constexpr auto kDurationMax = crl::time(std::numeric_limits<int>::max());
+
+base::options::toggle OptionFFmpegMultiThread({
+	.id = kOptionFFmpegMultiThread,
+	.name = "Multi-thread video decoding",
+	.description = "Allow FFmpeg to use a thread pool for decoding,"
+		" typically a thread per CPU thread.",
+	.defaultValue = true,
+});
+
+base::options::option<int> OptionFFmpegThreadCount({
+	.id = kOptionFFmpegThreadCount,
+	.name = "Video decoding thread count",
+	.description = "Override FFmpeg's thread pool thread count.",
+});
+
+using GetFormatMethod = enum AVPixelFormat(*)(
+	struct AVCodecContext *s,
+	const enum AVPixelFormat *fmt);
+
+[[nodiscard]] int NormalizeRotation(int rotation) {
+	auto result = rotation % 360;
+	if (result < 0) {
+		result += 360;
+	}
+	return (result == 90 || result == 180 || result == 270) ? result : 0;
+}
+
+struct HwAccelDescriptor {
+	GetFormatMethod getFormat = nullptr;
+	AVPixelFormat format = AV_PIX_FMT_NONE;
+};
+
+struct AlignedFrameStorageLayout {
+	int width = 0;
+	int height = 0;
+	int bytesPerLine = 0;
+	int totalBytes = 0;
+};
+
+void AlignedImageBufferCleanupHandler(void *data) {
+	::free(data);
+}
+
+[[nodiscard]] bool ComputeAlignedFrameStorageLayout(
+		QSize size,
+		int minBytesPerLine,
+		AlignedFrameStorageLayout *out) {
+	const auto width = size.width();
+	const auto height = size.height();
+	if (width <= 0 || height <= 0 || minBytesPerLine < 0) {
+		return false;
+	}
+	const auto requested = std::max(
+		int64_t(width) * kPixelBytesSize,
+		int64_t(minBytesPerLine));
+	const auto remainder = requested % kAlignImageBy;
+	const auto bytesPerLine = remainder
+		? (requested + kAlignImageBy - remainder)
+		: requested;
+	if (bytesPerLine > kMaxFrameStorageBytes) {
+		return false;
+	}
+	const auto totalBytes = bytesPerLine * height + kAlignImageBy;
+	if (totalBytes > kMaxFrameStorageBytes) {
+		return false;
+	}
+	out->width = width;
+	out->height = height;
+	out->bytesPerLine = int(bytesPerLine);
+	out->totalBytes = int(totalBytes);
+	return true;
+}
+
+[[nodiscard]] bool IsValidAspectRatio(AVRational aspect) {
+	return (aspect.num > 0)
+		&& (aspect.den > 0)
+		&& (aspect.num <= aspect.den * kMaxScaleByAspectRatio)
+		&& (aspect.den <= aspect.num * kMaxScaleByAspectRatio);
+}
+
+[[nodiscard]] bool IsAlignedImage(const QImage &image) {
+	return !(reinterpret_cast<uintptr_t>(image.bits()) % kAlignImageBy)
+		&& !(image.bytesPerLine() % kAlignImageBy);
+}
+
+void UnPremultiplyLine(uchar *dst, const uchar *src, int intsCount) {
+	[[maybe_unused]] const auto udst = reinterpret_cast<uint*>(dst);
+	const auto usrc = reinterpret_cast<const uint*>(src);
+
+#if defined DESKTOP_APP_DISABLE_PRIVATE_QT_API || !defined QT_STATIC
+	for (auto i = 0; i != intsCount; ++i) {
+		udst[i] = qUnpremultiply(usrc[i]);
+	}
+#else
+	static const auto layout = &qPixelLayouts[QImage::Format_ARGB32];
+	layout->storeFromARGB32PM(dst, usrc, 0, intsCount, nullptr, nullptr);
+#endif
+}
+
+void PremultiplyLine(uchar *dst, const uchar *src, int intsCount) {
+	const auto udst = reinterpret_cast<uint*>(dst);
+	[[maybe_unused]] const auto usrc = reinterpret_cast<const uint*>(src);
+
+#if defined DESKTOP_APP_DISABLE_PRIVATE_QT_API || !defined QT_STATIC
+	for (auto i = 0; i != intsCount; ++i) {
+		udst[i] = qPremultiply(usrc[i]);
+	}
+#else
+	static const auto layout = &qPixelLayouts[QImage::Format_ARGB32];
+	layout->fetchToARGB32PM(udst, src, 0, intsCount, nullptr, nullptr);
+#endif
+}
+
+#if !defined Q_OS_WIN && !defined Q_OS_MAC
+[[nodiscard]] auto CheckHwLibs() {
+	auto list = std::deque{
+		AV_PIX_FMT_CUDA,
+	};
+	if (!_libvdpau_so_tramp_resolve_all
+			|| base::Platform::LoadLibrary("libvdpau.so.1")) {
+		list.push_front(AV_PIX_FMT_VDPAU);
+	}
+	if ([&] {
+		const auto list = std::array{
+			std::make_pair(_libva_drm_so_tramp_resolve_all, "libva-drm.so.2"),
+			std::make_pair(_libva_x11_so_tramp_resolve_all, "libva-x11.so.2"),
+			std::make_pair(_libva_so_tramp_resolve_all, "libva.so.2"),
+			std::make_pair(_libdrm_so_tramp_resolve_all, "libdrm.so.2"),
+		};
+		for (const auto &lib : list) {
+			if (lib.first && !base::Platform::LoadLibrary(lib.second)) {
+				return false;
+			}
+		}
+		return true;
+	}()) {
+		list.push_front(AV_PIX_FMT_VAAPI);
+	}
+	return list;
+}
+#endif
+
+[[nodiscard]] bool InitHw(AVCodecContext *context, AVHWDeviceType type) {
+	AVCodecContext *parent = static_cast<AVCodecContext*>(context->opaque);
+
+	auto hwDeviceContext = (AVBufferRef*)nullptr;
+	AvErrorWrap error = av_hwdevice_ctx_create(
+		&hwDeviceContext,
+		type,
+		nullptr,
+		nullptr,
+		0);
+	if (error || !hwDeviceContext) {
+		LogError(u"av_hwdevice_ctx_create"_q, error);
+		return false;
+	}
+	DEBUG_LOG(("Video Info: "
+		"Trying \"%1\" hardware acceleration for \"%2\" decoder."
+		).arg(
+			av_hwdevice_get_type_name(type),
+			context->codec->name));
+	if (parent->hw_device_ctx) {
+		av_buffer_unref(&parent->hw_device_ctx);
+	}
+	parent->hw_device_ctx = av_buffer_ref(hwDeviceContext);
+	av_buffer_unref(&hwDeviceContext);
+
+	context->hw_device_ctx = parent->hw_device_ctx;
+	return true;
+}
+
+[[nodiscard]] enum AVPixelFormat GetHwFormat(
+		AVCodecContext *context,
+		const enum AVPixelFormat *formats) {
+	const auto has = [&](enum AVPixelFormat format) {
+		auto p = (const enum AVPixelFormat*)nullptr;
+		for (p = formats; *p != AV_PIX_FMT_NONE; p++) {
+			if (*p == format) {
+				return true;
+			}
+		}
+		return false;
+	};
+#if defined Q_OS_WIN || defined Q_OS_MAC
+	const auto list = std::array{
+#ifdef Q_OS_WIN
+		AV_PIX_FMT_D3D11,
+		AV_PIX_FMT_DXVA2_VLD,
+		AV_PIX_FMT_CUDA,
+#elif defined Q_OS_MAC
+		AV_PIX_FMT_VIDEOTOOLBOX,
+#endif
+	};
+#else
+	static const auto list = CheckHwLibs();
+#endif
+	for (const auto format : list) {
+		if (!has(format)) {
+			continue;
+		}
+		const auto type = [&] {
+			switch (format) {
+#ifdef Q_OS_WIN
+			case AV_PIX_FMT_D3D11: return AV_HWDEVICE_TYPE_D3D11VA;
+			case AV_PIX_FMT_DXVA2_VLD: return AV_HWDEVICE_TYPE_DXVA2;
+			case AV_PIX_FMT_CUDA: return AV_HWDEVICE_TYPE_CUDA;
+#elif defined Q_OS_MAC
+			case AV_PIX_FMT_VIDEOTOOLBOX:
+				return AV_HWDEVICE_TYPE_VIDEOTOOLBOX;
+#else
+			case AV_PIX_FMT_VAAPI: return AV_HWDEVICE_TYPE_VAAPI;
+			case AV_PIX_FMT_VDPAU: return AV_HWDEVICE_TYPE_VDPAU;
+			case AV_PIX_FMT_CUDA: return AV_HWDEVICE_TYPE_CUDA;
+#endif
+			}
+			return AV_HWDEVICE_TYPE_NONE;
+		}();
+		if (type == AV_HWDEVICE_TYPE_NONE && context->hw_device_ctx) {
+			av_buffer_unref(&context->hw_device_ctx);
+		} else if (type != AV_HWDEVICE_TYPE_NONE && !InitHw(context, type)) {
+			continue;
+		}
+#ifdef Q_OS_WIN
+		if (format == AV_PIX_FMT_DXVA2_VLD
+			&& (context->pix_fmt == AV_PIX_FMT_D3D11
+				|| context->pix_fmt == AV_PIX_FMT_D3D11VA_VLD)) {
+			context->pix_fmt = AV_PIX_FMT_NONE;
+		}
+#endif
+		return format;
+	}
+	enum AVPixelFormat result = AV_PIX_FMT_NONE;
+	for (const enum AVPixelFormat *p = formats; *p != AV_PIX_FMT_NONE; p++) {
+		result = *p;
+	}
+	return result;
+}
+
+template <AVPixelFormat Required>
+enum AVPixelFormat GetFormatImplementation(
+		AVCodecContext *ctx,
+		const enum AVPixelFormat *pix_fmts) {
+	auto p = (const enum AVPixelFormat*)nullptr;
+	for (p = pix_fmts; *p != -1; p++) {
+		if (*p == Required) {
+			return *p;
+		}
+	}
+	return AV_PIX_FMT_NONE;
+}
+
+}
+
+const char kOptionFFmpegMultiThread[] = "ffmpeg-multithread";
+const char kOptionFFmpegThreadCount[] = "ffmpeg-thread-count";
+
+IOPointer MakeIOPointer(
+		void *opaque,
+		int(*read)(void *opaque, uint8_t *buffer, int bufferSize),
+#if DA_FFMPEG_CONST_WRITE_CALLBACK
+		int(*write)(void *opaque, const uint8_t *buffer, int bufferSize),
+#else
+		int(*write)(void *opaque, uint8_t *buffer, int bufferSize),
+#endif
+		int64_t(*seek)(void *opaque, int64_t offset, int whence)) {
+	auto buffer = reinterpret_cast<uchar*>(av_malloc(kAvioBlockSize));
+	if (!buffer) {
+		LogError(u"av_malloc"_q);
+		return {};
+	}
+	auto result = IOPointer(avio_alloc_context(
+		buffer,
+		kAvioBlockSize,
+		write ? 1 : 0,
+		opaque,
+		read,
+		write,
+		seek));
+	if (!result) {
+		av_freep(&buffer);
+		LogError(u"avio_alloc_context"_q);
+		return {};
+	}
+	return result;
+}
+
+void IODeleter::operator()(AVIOContext *value) {
+	if (value) {
+		av_freep(&value->buffer);
+		avio_context_free(&value);
+	}
+}
+
+void RestrictToCustomIO(AVFormatContext *format) {
+    format->max_streams = 128;
+    format->max_analyze_duration = 5 * AV_TIME_BASE;
+    format->max_probe_packets = 1024;
+    format->probesize = std::min<int64_t>(format->probesize > 0 ? format->probesize : 32 * 1024 * 1024, 32 * 1024 * 1024);
+	av_opt_set(format, "protocol_whitelist", "", 0);
+}
+
+FormatPointer MakeFormatPointer(
+		void *opaque,
+		int(*read)(void *opaque, uint8_t *buffer, int bufferSize),
+#if DA_FFMPEG_CONST_WRITE_CALLBACK
+		int(*write)(void *opaque, const uint8_t *buffer, int bufferSize),
+#else
+		int(*write)(void *opaque, uint8_t *buffer, int bufferSize),
+#endif
+		int64_t(*seek)(void *opaque, int64_t offset, int whence),
+		FormatSettings settings) {
+	auto io = MakeIOPointer(opaque, read, write, seek);
+	if (!io) {
+		return {};
+	}
+	io->seekable = (seek != nullptr);
+	auto result = avformat_alloc_context();
+	if (!result) {
+		LogError(u"avformat_alloc_context"_q);
+		return {};
+	}
+	result->pb = io.get();
+	result->flags |= AVFMT_FLAG_CUSTOM_IO;
+	RestrictToCustomIO(result);
+
+	auto options = (AVDictionary*)nullptr;
+	const auto guard = gsl::finally([&] { av_dict_free(&options); });
+	av_dict_set(&options, "usetoc", "1", 0);
+	if (settings.ignoreEditList) {
+		av_dict_set(&options, "ignore_editlist", "1", 0);
+	}
+
+	const auto error = AvErrorWrap(avformat_open_input(
+		&result,
+		nullptr,
+		nullptr,
+		&options));
+	if (error) {
+		LogError(u"avformat_open_input"_q, error);
+		return {};
+	}
+	if (seek) {
+		result->flags |= AVFMT_FLAG_FAST_SEEK;
+	}
+
+	io.release();
+	return FormatPointer(result);
+}
+
+FormatPointer MakeWriteFormatPointer(
+		void *opaque,
+		int(*read)(void *opaque, uint8_t *buffer, int bufferSize),
+#if DA_FFMPEG_CONST_WRITE_CALLBACK
+		int(*write)(void *opaque, const uint8_t *buffer, int bufferSize),
+#else
+		int(*write)(void *opaque, uint8_t *buffer, int bufferSize),
+#endif
+		int64_t(*seek)(void *opaque, int64_t offset, int whence),
+		const QByteArray &format) {
+	auto found = (const AVOutputFormat*)nullptr;
+	auto i = (void*)nullptr;
+	while ((found = av_muxer_iterate(&i))) {
+		if (found->name == format) {
+			break;
+		}
+	}
+	if (!found) {
+		LogError(
+			"av_muxer_iterate",
+			u"Format %1 not found"_q.arg(QString::fromUtf8(format)));
+		return {};
+	}
+
+	auto io = MakeIOPointer(opaque, read, write, seek);
+	if (!io) {
+		return {};
+	}
+	io->seekable = (seek != nullptr);
+
+	auto result = (AVFormatContext*)nullptr;
+	auto error = AvErrorWrap(avformat_alloc_output_context2(
+		&result,
+		(AVOutputFormat*)found,
+		nullptr,
+		nullptr));
+	if (!result || error) {
+		LogError("avformat_alloc_output_context2", error);
+		return {};
+	}
+	result->pb = io.get();
+	result->flags |= AVFMT_FLAG_CUSTOM_IO;
+
+	io.release();
+	return FormatPointer(result);
+}
+
+void FormatDeleter::operator()(AVFormatContext *value) {
+	if (value) {
+		const auto deleter = IOPointer(value->pb);
+		avformat_close_input(&value);
+	}
+}
+
+const AVCodec *FindDecoder(not_null<AVCodecContext*> context) {
+	return (context->codec_id == AV_CODEC_ID_VP9)
+		? avcodec_find_decoder_by_name("libvpx-vp9")
+		: avcodec_find_decoder(context->codec_id);
+}
+
+int64_t MaxPixelsForAreaLimit(int64_t area) {
+	return area + area / kMaxPixelsPaddingRatio + kMaxPixelsFixedPadding;
+}
+
+int FindStreamInfo(AVFormatContext *context, int64_t maxArea) {
+	constexpr auto streamLimit = 128;
+	if (!context || maxArea <= 0 || context->nb_streams > streamLimit) return AVERROR_INVALIDDATA;
+	context->max_streams = streamLimit;
+	context->max_analyze_duration = 5 * AV_TIME_BASE;
+	context->max_probe_packets = 1024;
+	context->probesize = std::min<int64_t>(context->probesize > 0 ? context->probesize : 32 * 1024 * 1024, 32 * 1024 * 1024);
+	struct ProbeState {
+		AVIOInterruptCB original;
+		std::chrono::steady_clock::time_point deadline;
+	} state{context->interrupt_callback, std::chrono::steady_clock::now() + std::chrono::seconds(5)};
+	context->interrupt_callback = AVIOInterruptCB{[](void *opaque) {
+		const auto &state = *static_cast<ProbeState*>(opaque);
+		return int(std::chrono::steady_clock::now() >= state.deadline
+			|| (state.original.callback && state.original.callback(state.original.opaque)));
+	}, &state};
+	auto options = std::array<AVDictionary*, streamLimit>{};
+	const auto cleanup = gsl::finally([&] {
+		context->interrupt_callback = state.original;
+		for (auto &option : options) av_dict_free(&option);
+	});
+	for (auto &option : options) {
+		if (av_dict_set_int(&option, "max_pixels", MaxPixelsForAreaLimit(maxArea), 0) < 0
+			|| av_dict_set(&option, "threads", "2", 0) < 0) return AVERROR(ENOMEM);
+	}
+	return avformat_find_stream_info(context, options.data());
+}
+
+CodecPointer MakeCodecPointer(CodecDescriptor descriptor) {
+	auto error = AvErrorWrap();
+
+	auto result = CodecPointer(avcodec_alloc_context3(nullptr));
+	const auto context = result.get();
+	if (!context) {
+		LogError(u"avcodec_alloc_context3"_q);
+		return {};
+	}
+	const auto stream = descriptor.stream;
+	error = avcodec_parameters_to_context(context, stream->codecpar);
+	if (error) {
+		LogError(u"avcodec_parameters_to_context"_q, error);
+		return {};
+	}
+	context->pkt_timebase = stream->time_base;
+	if ((descriptor.videoMaxArea > 0)
+		&& (context->codec_type == AVMEDIA_TYPE_VIDEO)) {
+		context->max_pixels = MaxPixelsForAreaLimit(
+			descriptor.videoMaxArea);
+	}
+	if (OptionFFmpegMultiThread.value()) {
+		av_opt_set_int(
+			context,
+			"threads",
+			OptionFFmpegThreadCount.value(),
+			0);
+	}
+	av_opt_set_int(context, "refcounted_frames", 1, 0);
+
+	const auto codec = FindDecoder(context);
+	if (!codec) {
+		LogError(u"avcodec_find_decoder"_q, context->codec_id);
+		return {};
+	}
+
+	if (descriptor.hwAllowed) {
+		context->get_format = GetHwFormat;
+		context->opaque = context;
+	} else {
+		DEBUG_LOG(("Video Info: Using software \"%2\" decoder."
+			).arg(codec->name));
+	}
+
+	if ((error = avcodec_open2(context, codec, nullptr))) {
+		LogError(u"avcodec_open2"_q, error);
+		return {};
+	}
+	return result;
+}
+
+void CodecDeleter::operator()(AVCodecContext *value) {
+	if (value) {
+		avcodec_free_context(&value);
+	}
+}
+
+FramePointer MakeFramePointer() {
+	return FramePointer(av_frame_alloc());
+}
+
+FramePointer DuplicateFramePointer(AVFrame *frame) {
+	return frame
+		? FramePointer(av_frame_clone(frame))
+		: FramePointer();
+}
+
+bool FrameHasData(AVFrame *frame) {
+	return (frame && frame->data[0] != nullptr);
+}
+
+void ClearFrameMemory(AVFrame *frame) {
+	if (FrameHasData(frame)) {
+		av_frame_unref(frame);
+	}
+}
+
+void FrameDeleter::operator()(AVFrame *value) {
+	av_frame_free(&value);
+}
+
+SwscalePointer MakeSwscalePointer(
+		QSize srcSize,
+		int srcFormat,
+		QSize dstSize,
+		int dstFormat,
+		SwscalePointer *existing) {
+	if (existing && (*existing) != nullptr) {
+		const auto &deleter = existing->get_deleter();
+		if (deleter.srcSize == srcSize
+			&& deleter.srcFormat == srcFormat
+			&& deleter.dstSize == dstSize
+			&& deleter.dstFormat == dstFormat) {
+			return std::move(*existing);
+		}
+	}
+	if (srcFormat <= AV_PIX_FMT_NONE || srcFormat >= AV_PIX_FMT_NB) {
+		LogError(u"frame->format"_q);
+		return SwscalePointer();
+	}
+
+	const auto result = sws_getCachedContext(
+		existing ? existing->release() : nullptr,
+		srcSize.width(),
+		srcSize.height(),
+		AVPixelFormat(srcFormat),
+		dstSize.width(),
+		dstSize.height(),
+		AVPixelFormat(dstFormat),
+		0,
+		nullptr,
+		nullptr,
+		nullptr);
+	if (!result) {
+		LogError(u"sws_getCachedContext"_q);
+	}
+	return SwscalePointer(
+		result,
+		{ srcSize, srcFormat, dstSize, dstFormat });
+}
+
+SwscalePointer MakeSwscalePointer(
+		not_null<AVFrame*> frame,
+		QSize resize,
+		SwscalePointer *existing) {
+	return MakeSwscalePointer(
+		QSize(frame->width, frame->height),
+		frame->format,
+		resize,
+		AV_PIX_FMT_BGRA,
+		existing);
+}
+
+void SwresampleDeleter::operator()(SwrContext *value) {
+	if (value) {
+		swr_free(&value);
+	}
+}
+
+SwresamplePointer MakeSwresamplePointer(
+		AVChannelLayout *srcLayout,
+		AVSampleFormat srcFormat,
+		int srcRate,
+		AVChannelLayout *dstLayout,
+		AVSampleFormat dstFormat,
+		int dstRate,
+		SwresamplePointer *existing) {
+	if (existing && (*existing) != nullptr) {
+		const auto &deleter = existing->get_deleter();
+		if (srcLayout->nb_channels == deleter.srcChannels
+			&& dstLayout->nb_channels == deleter.dstChannels
+			&& srcFormat == deleter.srcFormat
+			&& dstFormat == deleter.dstFormat
+			&& srcRate == deleter.srcRate
+			&& dstRate == deleter.dstRate) {
+			return std::move(*existing);
+		}
+	}
+
+	auto result = (SwrContext*)nullptr;
+	auto error = AvErrorWrap(swr_alloc_set_opts2(
+		&result,
+		dstLayout,
+		dstFormat,
+		dstRate,
+		srcLayout,
+		srcFormat,
+		srcRate,
+		0,
+		nullptr));
+	if (error || !result) {
+		LogError(u"swr_alloc_set_opts2"_q, error);
+		return SwresamplePointer();
+	}
+
+	error = AvErrorWrap(swr_init(result));
+	if (error) {
+		LogError(u"swr_init"_q, error);
+		swr_free(&result);
+		return SwresamplePointer();
+	}
+
+	return SwresamplePointer(
+		result,
+		{
+			srcFormat,
+			srcRate,
+			srcLayout->nb_channels,
+			dstFormat,
+			dstRate,
+			dstLayout->nb_channels,
+		});
+}
+
+void SwscaleDeleter::operator()(SwsContext *value) {
+	if (value) {
+		sws_freeContext(value);
+	}
+}
+
+void LogError(const QString &method, const QString &details) {
+	LOG(("Streaming Error: Error in %1%2."
+		).arg(method
+		).arg(details.isEmpty() ? QString() : " - " + details));
+}
+
+void LogError(
+		const QString &method,
+		AvErrorWrap error,
+		const QString &details) {
+	LOG(("Streaming Error: Error in %1 (code: %2, text: %3)%4."
+		).arg(method
+		).arg(error.code()
+		).arg(error.text()
+		).arg(details.isEmpty() ? QString() : " - " + details));
+}
+
+crl::time PtsToTime(int64_t pts, AVRational timeBase) {
+	return (pts == AV_NOPTS_VALUE || timeBase.num <= 0 || timeBase.den <= 0)
+		? kTimeUnknown
+		: av_rescale_q_rnd(pts, timeBase, AVRational{1, 1000}, AV_ROUND_ZERO);
+}
+
+crl::time PtsToTimeCeil(int64_t pts, AVRational timeBase) {
+	return (pts == AV_NOPTS_VALUE || timeBase.num <= 0 || timeBase.den <= 0)
+		? kTimeUnknown
+		: av_rescale_q_rnd(pts, timeBase, AVRational{1, 1000}, AV_ROUND_UP);
+}
+
+int64_t TimeToPts(crl::time time, AVRational timeBase) {
+	return (time == kTimeUnknown || timeBase.num <= 0 || timeBase.den <= 0)
+		? AV_NOPTS_VALUE
+		: av_rescale_q_rnd(time, AVRational{1, 1000}, timeBase, AV_ROUND_ZERO);
+}
+
+crl::time PacketPosition(const Packet &packet, AVRational timeBase) {
+	const auto &native = packet.fields();
+	return PtsToTime(
+		(native.pts == AV_NOPTS_VALUE) ? native.dts : native.pts,
+		timeBase);
+}
+
+crl::time PacketDuration(const Packet &packet, AVRational timeBase) {
+	return PtsToTime(packet.fields().duration, timeBase);
+}
+
+int DurationByPacket(const Packet &packet, AVRational timeBase) {
+	const auto position = PacketPosition(packet, timeBase);
+	const auto duration = std::max(
+		PacketDuration(packet, timeBase),
+		crl::time(1));
+	const auto bad = [](crl::time time) {
+		return (time < 0) || (time > kDurationMax);
+	};
+	if (bad(position) || bad(duration) || bad(position + duration + 1)) {
+		LOG(("Streaming Error: Wrong duration by packet: %1 + %2"
+			).arg(position
+			).arg(duration));
+		return -1;
+	}
+	return int(position + duration + 1);
+}
+
+int ReadRotationFromMetadata(not_null<AVStream*> stream) {
+	const auto displaymatrix = av_packet_side_data_get(
+		stream->codecpar->coded_side_data,
+		stream->codecpar->nb_coded_side_data,
+		AV_PKT_DATA_DISPLAYMATRIX);
+	if (displaymatrix) {
+		const auto matrix = (int32_t*)displaymatrix->data;
+		const auto angle = av_display_rotation_get(matrix);
+		if (std::isfinite(angle)) {
+			if (const auto result = NormalizeRotation(
+					-base::SafeRound(angle))) {
+				return result;
+			}
+		}
+	}
+	const auto rotateTag = av_dict_get(
+		stream->metadata,
+		"rotate",
+		nullptr,
+		0);
+	if (rotateTag && *rotateTag->value) {
+		auto ok = false;
+		const auto rotation = QString::fromUtf8(rotateTag->value).toInt(&ok);
+		if (ok) {
+			return NormalizeRotation(rotation);
+		}
+	}
+	return 0;
+}
+
+AVRational ValidateAspectRatio(AVRational aspect) {
+	return IsValidAspectRatio(aspect) ? aspect : kNormalAspect;
+}
+
+QSize CorrectByAspect(QSize size, AVRational aspect) {
+	Expects(IsValidAspectRatio(aspect));
+
+	return QSize(
+		std::max(int(size.width() * av_q2d(aspect)), 1),
+		size.height());
+}
+
+bool RotationSwapWidthHeight(int rotation) {
+	return (rotation == 90 || rotation == 270);
+}
+
+QSize TransposeSizeByRotation(QSize size, int rotation) {
+	return RotationSwapWidthHeight(rotation) ? size.transposed() : size;
+}
+
+bool GoodStorageForFrame(
+		const QImage &storage,
+		QSize size,
+		int minBytesPerLine) {
+	if (storage.isNull()
+		|| (storage.format() != kImageFormat)
+		|| (storage.size() != size)
+		|| !storage.isDetached()
+		|| !IsAlignedImage(storage)) {
+		return false;
+	} else if (minBytesPerLine <= 0) {
+		return true;
+	}
+	const auto bytesPerLine = storage.bytesPerLine();
+	if (bytesPerLine < minBytesPerLine
+		|| bytesPerLine > kMaxFrameStorageBytes) {
+		return false;
+	}
+	return int64_t(bytesPerLine) * size.height() + kAlignImageBy
+		<= kMaxFrameStorageBytes;
+}
+
+QImage CreateFrameStorage(QSize size, int minBytesPerLine) {
+	auto layout = AlignedFrameStorageLayout();
+	if (!ComputeAlignedFrameStorageLayout(size, minBytesPerLine, &layout)) {
+		return {};
+	}
+	const auto buffer = static_cast<uchar*>(::malloc(layout.totalBytes));
+	if (!buffer) {
+		return {};
+	}
+	const auto address = reinterpret_cast<uintptr_t>(buffer);
+	const auto alignedBuffer = buffer + ((address % kAlignImageBy)
+		? (kAlignImageBy - (address % kAlignImageBy))
+		: 0);
+	return QImage(
+		alignedBuffer,
+		layout.width,
+		layout.height,
+		layout.bytesPerLine,
+		kImageFormat,
+		AlignedImageBufferCleanupHandler,
+		buffer);
+}
+
+void UnPremultiply(QImage &dst, const QImage &src) {
+	if (!GoodStorageForFrame(dst, src.size())) {
+		dst = CreateFrameStorage(src.size());
+		if (dst.isNull()) {
+			return;
+		}
+	}
+	const auto srcPerLine = src.bytesPerLine();
+	const auto dstPerLine = dst.bytesPerLine();
+	const auto width = src.width();
+	const auto height = src.height();
+	if (width <= 0 || height <= 0) {
+		return;
+	}
+	const auto packedLine = int64_t(width) * kPixelBytesSize;
+	const auto packedCount = int64_t(width) * height;
+	const auto fast = (srcPerLine == packedLine)
+		&& (dstPerLine == packedLine)
+		&& (packedCount <= kMaxFrameStorageBytes);
+	auto srcBytes = src.bits();
+	auto dstBytes = dst.bits();
+	if (!fast) {
+		for (auto i = 0; i != height; ++i) {
+			UnPremultiplyLine(dstBytes, srcBytes, width);
+			srcBytes += srcPerLine;
+			dstBytes += dstPerLine;
+		}
+	} else {
+		UnPremultiplyLine(dstBytes, srcBytes, int(packedCount));
+	}
+}
+
+void PremultiplyInplace(QImage &image) {
+	const auto perLine = image.bytesPerLine();
+	const auto width = image.width();
+	const auto height = image.height();
+	if (width <= 0 || height <= 0) {
+		return;
+	}
+	const auto packedLine = int64_t(width) * kPixelBytesSize;
+	const auto packedCount = int64_t(width) * height;
+	const auto fast = (perLine == packedLine)
+		&& (packedCount <= kMaxFrameStorageBytes);
+	auto bytes = image.bits();
+	if (!fast) {
+		for (auto i = 0; i != height; ++i) {
+			PremultiplyLine(bytes, bytes, width);
+			bytes += perLine;
+		}
+	} else {
+		PremultiplyLine(bytes, bytes, int(packedCount));
+	}
+}
+
+}

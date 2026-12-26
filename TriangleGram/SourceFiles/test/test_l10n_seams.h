@@ -1,0 +1,41 @@
+#pragma once
+
+
+#include "base/basic_types.h"
+
+#include <optional>
+
+namespace MTP {
+class Instance;
+namespace details {
+class SerializedRequest;
+}
+}
+
+namespace Test {
+
+
+void NoteLangRead(ushort key);
+
+[[nodiscard]] std::optional<double> OverrideAppConfigDouble(
+	const QString &key);
+[[nodiscard]] std::optional<bool> OverrideAppConfigBool(const QString &key);
+[[nodiscard]] std::optional<QString> OverrideAppConfigString(
+	const QString &key);
+
+[[nodiscard]] bool HoldRequest(
+	not_null<MTP::Instance*> instance,
+	const MTP::details::SerializedRequest &request);
+
+void SetLangReadObserver(void (*observer)(ushort key));
+void SetAppConfigDoubleOverride(
+	std::optional<double> (*override)(const QString &key));
+void SetAppConfigBoolOverride(
+	std::optional<bool> (*override)(const QString &key));
+void SetAppConfigStringOverride(
+	std::optional<QString> (*override)(const QString &key));
+void SetRequestHolder(bool (*holder)(
+	not_null<MTP::Instance*> instance,
+	const MTP::details::SerializedRequest &request));
+
+}

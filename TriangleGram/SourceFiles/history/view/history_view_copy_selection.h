@@ -1,0 +1,29 @@
+#pragma once
+
+#include "history/history_item_text.h"
+
+namespace Main {
+class Session;
+}
+
+namespace Ui {
+class Show;
+}
+
+namespace HistoryView {
+
+struct CopySelectionArgs {
+	std::shared_ptr<Ui::Show> show;
+	not_null<Main::Session*> session;
+	HistorySelectedTextParts text;
+	Iv::RichPageBlocksSlice blocks;
+	bool withImageText = false;
+};
+
+void CopySelection(CopySelectionArgs &&args);
+
+[[nodiscard]] bool IsCopyWithImageTextShortcut(
+	not_null<QKeyEvent*> e,
+	not_null<Main::Session*> session);
+
+}

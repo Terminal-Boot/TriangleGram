@@ -1,0 +1,32 @@
+cmake_minimum_required(VERSION 3.25)
+project(TriangleGramAntiScam LANGUAGES CXX)
+
+if("${CMAKE_CXX_CL_SHOWINCLUDES_PREFIX}" MATCHES "^╨")
+    set(CMAKE_CXX_CL_SHOWINCLUDES_PREFIX "Примечание: включение файла:  ")
+endif()
+
+if(NOT WIN32 OR NOT MSVC OR NOT CMAKE_SIZEOF_VOID_P EQUAL 8)
+    message(FATAL_ERROR "AntiScam requires a Windows x64 MSVC build.")
+endif()
+
+set(CMAKE_MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:Debug>:Debug>")
+set(TRIANGLEGRAM_SOURCES "${CMAKE_CURRENT_SOURCE_DIR}/../../TriangleGram/SourceFiles")
+
+add_library(antiscam SHARED antiscam.cpp database.cpp)
+target_compile_features(antiscam PRIVATE cxx_std_17)
+target_include_directories(antiscam PRIVATE "${TRIANGLEGRAM_SOURCES}")
+target_compile_definitions(antiscam PRIVATE UNICODE _UNICODE WIN32_LEAN_AND_MEAN NOMINMAX)
+target_compile_options(antiscam PRIVATE /utf-8 /W4 /permissive- /EHsc)
+target_link_libraries(antiscam PRIVATE winhttp)
+target_link_options(antiscam PRIVATE /DYNAMICBASE /NXCOMPAT /HIGHENTROPYVA /GUARD:CF /DEBUG:NONE)
+target_compile_options(antiscam PRIVATE /guard:cf)
+set_target_properties(antiscam PROPERTIES PREFIX "" OUTPUT_NAME "antiscam")
+
+include(CTest)
+if(BUILD_TESTING)
+    add_executable(antiscam_database_test database_test.cpp database.cpp)
+    target_compile_features(antiscam_database_test PRIVATE cxx_std_17)
+    target_include_directories(antiscam_database_test PRIVATE "${TRIANGLEGRAM_SOURCES}")
+    target_compile_options(antiscam_database_test PRIVATE /utf-8 /W4 /permissive- /EHsc)
+    add_test(NAME antiscam_database COMMAND antiscam_database_test)
+endif()

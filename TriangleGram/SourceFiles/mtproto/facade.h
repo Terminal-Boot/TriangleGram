@@ -1,0 +1,114 @@
+#pragma once
+
+#include "mtproto/type_utils.h"
+#include "mtproto/mtp_instance.h"
+
+namespace MTP {
+namespace details {
+
+[[nodiscard]] bool paused();
+void pause();
+void unpause();
+[[nodiscard]] rpl::producer<> unpaused();
+
+}
+
+constexpr ShiftedDcId configDcId(DcId dcId) {
+	return ShiftDcId(dcId, kConfigDcShift);
+}
+
+constexpr ShiftedDcId logoutDcId(DcId dcId) {
+	return ShiftDcId(dcId, kLogoutDcShift);
+}
+
+constexpr ShiftedDcId updaterDcId(DcId dcId) {
+	return ShiftDcId(dcId, kUpdaterDcShift);
+}
+
+constexpr ShiftedDcId groupCallStreamDcId(DcId dcId) {
+	return ShiftDcId(dcId, kGroupCallStreamDcShift);
+}
+
+namespace details {
+
+constexpr ShiftedDcId downloadDcId(DcId dcId, int index) {
+	Expects(index < kMaxMediaDcCount);
+
+	return ShiftDcId(dcId, kBaseDownloadDcShift + index);
+};
+
+}
+
+inline ShiftedDcId downloadDcId(DcId dcId, int index) {
+	return details::downloadDcId(dcId, index);
+}
+
+inline constexpr bool isDownloadDcId(ShiftedDcId shiftedDcId) {
+	return (shiftedDcId >= details::downloadDcId(0, 0))
+		&& (shiftedDcId < details::downloadDcId(0, kMaxMediaDcCount - 1) + kDcShift);
+}
+
+inline constexpr bool isMediaClusterDcId(ShiftedDcId shiftedDcId) {
+	const auto shift = GetDcIdShift(shiftedDcId);
+	return isDownloadDcId(shiftedDcId)
+		|| (shift == kGroupCallStreamDcShift)
+		|| (shift == kExportMediaDcShift)
+		|| (shift == kUpdaterDcShift);
+}
+
+inline bool isCdnDc(MTPDdcOption::Flags flags) {
+	return (flags & MTPDdcOption::Flag::f_cdn);
+}
+
+inline bool isTemporaryDcId(ShiftedDcId shiftedDcId) {
+	auto dcId = BareDcId(shiftedDcId);
+	return (dcId >= Instance::Fields::kTemporaryMainDc);
+}
+
+inline DcId getRealIdFromTemporaryDcId(ShiftedDcId shiftedDcId) {
+	auto dcId = BareDcId(shiftedDcId);
+	return (dcId >= Instance::Fields::kTemporaryMainDc) ? (dcId - Instance::Fields::kTemporaryMainDc) : 0;
+}
+
+inline DcId getTemporaryIdFromRealDcId(ShiftedDcId shiftedDcId) {
+	auto dcId = BareDcId(shiftedDcId);
+	return (dcId < Instance::Fields::kTemporaryMainDc) ? (dcId + Instance::Fields::kTemporaryMainDc) : 0;
+}
+
+namespace details {
+
+constexpr ShiftedDcId uploadDcId(DcId dcId, int index) {
+	return ShiftDcId(dcId, kBaseUploadDcShift + index);
+};
+
+}
+
+inline ShiftedDcId uploadDcId(int index) {
+	Expects(index >= 0 && index < kMaxMediaDcCount);
+
+	return details::uploadDcId(0, index);
+};
+
+constexpr bool isUploadDcId(ShiftedDcId shiftedDcId) {
+	return (shiftedDcId >= details::uploadDcId(0, 0))
+		&& (shiftedDcId < details::uploadDcId(0, kMaxMediaDcCount - 1) + kDcShift);
+}
+
+inline ShiftedDcId destroyKeyNextDcId(ShiftedDcId shiftedDcId) {
+	const auto shift = GetDcIdShift(shiftedDcId);
+	return ShiftDcId(BareDcId(shiftedDcId), shift ? (shift + 1) : kDestroyKeyStartDcShift);
+}
+
+enum {
+	DisconnectedState = 0,
+	ConnectingState = 1,
+	ConnectedState = 2,
+};
+
+enum {
+	RequestSent = 0,
+	RequestConnecting = 1,
+	RequestSending = 2
+};
+
+}

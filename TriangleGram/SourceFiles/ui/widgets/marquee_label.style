@@ -1,0 +1,8 @@
+using "ui/basic.style";
+
+marqueeLabelGap: 16px;
+marqueeLabelFade: 6px;
+marqueeLabelFadeRamp: 10px;
+marqueeLabelSlowdown: 100px;
+marqueeLabelSpeed: 50px;
+marqueeLabelSpeedSlow: 30px;

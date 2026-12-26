@@ -1,0 +1,22 @@
+#pragma once
+
+#include "data/data_drafts.h"
+#include "data/data_types.h"
+#include "ui/chat/attach/attach_prepare.h"
+
+namespace Data {
+
+struct ComposeStash {
+	Draft draft;
+	ForwardDraft forward;
+	Ui::PreparedList files;
+
+	[[nodiscard]] bool hasFiles() const {
+		return !files.files.empty() || !files.filesToProcess.empty();
+	}
+	[[nodiscard]] bool hasText() const {
+		return !draft.textWithTags.text.isEmpty() || draft.hasRichMessage();
+	}
+};
+
+}

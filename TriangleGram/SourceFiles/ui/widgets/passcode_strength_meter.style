@@ -1,0 +1,31 @@
+using "ui/basic.style";
+using "ui/widgets/widgets.style";
+
+PasscodeStrengthMeter {
+	height: pixels;
+	segmentSpacing: pixels;
+	segmentRadius: pixels;
+	labelSkip: pixels;
+	label: FlatLabel;
+	emptyFg: color;
+	veryWeakFg: color;
+	weakFg: color;
+	goodFg: color;
+	strongFg: color;
+}
+
+defaultPasscodeStrengthMeter: PasscodeStrengthMeter {
+	height: 4px;
+	segmentSpacing: 4px;
+	segmentRadius: 2px;
+	labelSkip: 6px;
+	label: FlatLabel(defaultFlatLabel) {
+		minWidth: 10px;
+		textFg: windowSubTextFg;
+	}
+	emptyFg: windowBgOver;
+	veryWeakFg: attentionButtonFg;
+	weakFg: statisticsChartLineOrange;
+	goodFg: statisticsChartLineLightgreen;
+	strongFg: statisticsChartLineGreen;
+}

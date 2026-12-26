@@ -1,0 +1,82 @@
+#pragma once
+
+namespace Wallet {
+
+inline constexpr auto kGramDiamondLeft = 35. / 512.;
+inline constexpr auto kGramDiamondTop = 107. / 512.;
+inline constexpr auto kGramDiamondRight = 477. / 512.;
+inline constexpr auto kGramDiamondBottom = 489. / 512.;
+
+[[nodiscard]] int GramDiamondCanvas(const style::font &font);
+
+[[nodiscard]] QString GramTicker();
+
+struct AmountParts {
+	QString whole;
+	QString fraction;
+	QString ticker;
+};
+
+struct AmountStyle {
+	style::font big;
+	style::font small;
+	style::font ticker;
+	int additionWidth = 0;
+	int additionSkip = 0;
+	int tickerSkip = 0;
+	bool hinted = false;
+};
+
+struct AmountColors {
+	QColor digits;
+	QColor ticker;
+	float64 tickerOpacity = 1.;
+};
+
+class AmountPainter final {
+public:
+	AmountPainter() = default;
+	AmountPainter(const AmountStyle &st, AmountParts parts);
+
+	void setContent(const AmountStyle &st, AmountParts parts);
+	void setAvailableWidth(int available);
+
+	[[nodiscard]] const AmountParts &parts() const;
+	[[nodiscard]] int naturalWidth() const;
+	[[nodiscard]] int naturalHeight() const;
+	[[nodiscard]] int baseline() const;
+	[[nodiscard]] int wholeLeft() const;
+	[[nodiscard]] int fractionLeft() const;
+	[[nodiscard]] int tickerLeft() const;
+	[[nodiscard]] float64 scale() const;
+	[[nodiscard]] QSizeF size() const;
+
+	void paint(QPainter &p, const AmountColors &colors) const;
+	void paint(
+		QPainter &p,
+		QPointF topLeft,
+		const AmountColors &colors) const;
+	void paintRolling(
+		QPainter &p,
+		QPointF topLeft,
+		const AmountColors &colors,
+		const std::vector<float64> &digits) const;
+
+private:
+	void refreshScale();
+	void paintText(QPainter &p, const AmountColors &colors) const;
+
+	AmountStyle _st;
+	AmountParts _parts;
+	QPainterPath _digits;
+	QPainterPath _ticker;
+	float64 _scale = 1.;
+	int _wholeLeft = 0;
+	int _fractionLeft = 0;
+	int _tickerLeft = 0;
+	int _naturalWidth = 0;
+	int _available = 0;
+
+};
+
+}

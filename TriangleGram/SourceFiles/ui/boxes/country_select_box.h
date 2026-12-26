@@ -1,0 +1,52 @@
+#pragma once
+
+#include "ui/layers/box_content.h"
+
+namespace Countries {
+struct Info;
+}
+
+namespace Ui {
+
+class MultiSelect;
+class RippleAnimation;
+
+class CountrySelectBox : public BoxContent {
+public:
+	class Inner;
+	enum class Type {
+		Phones,
+		Countries,
+	};
+	struct Entry {
+		QString country;
+		QString iso2;
+		QString code;
+		QString alternativeName;
+	};
+
+	CountrySelectBox(QWidget*);
+	CountrySelectBox(QWidget*, const QString &iso, Type type);
+
+	[[nodiscard]] rpl::producer<QString> countryChosen() const;
+	[[nodiscard]] rpl::producer<Entry> entryChosen() const;
+
+protected:
+	void prepare() override;
+	void setInnerFocus() override;
+
+	void keyPressEvent(QKeyEvent *e) override;
+	void resizeEvent(QResizeEvent *e) override;
+
+private:
+	void submit();
+	void applyFilterUpdate(const QString &query);
+
+	object_ptr<MultiSelect> _select;
+
+	object_ptr<Inner> _ownedInner;
+	QPointer<Inner> _inner;
+
+};
+
+}

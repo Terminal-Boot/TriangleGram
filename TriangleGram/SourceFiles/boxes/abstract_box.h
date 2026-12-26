@@ -1,0 +1,43 @@
+#pragma once
+
+#include "ui/layers/box_layer_widget.h"
+
+class Painter;
+
+namespace style {
+struct RoundButton;
+struct IconButton;
+struct ScrollArea;
+}
+
+namespace Ui {
+class RoundButton;
+class IconButton;
+class ScrollArea;
+class FlatLabel;
+class FadeShadow;
+}
+
+namespace Ui {
+namespace internal {
+
+void showBox(
+	object_ptr<BoxContent> content,
+	Ui::LayerOptions options,
+	anim::type animated);
+
+}
+
+template <typename BoxType>
+base::weak_qptr<BoxType> show(
+		object_ptr<BoxType> content,
+		Ui::LayerOptions options = Ui::LayerOption::CloseOther,
+		anim::type animated = anim::type::normal) {
+	auto result = base::weak_qptr<BoxType>(content.data());
+	internal::showBox(std::move(content), options, animated);
+	return result;
+}
+
+void hideLayer(anim::type animated = anim::type::normal);
+
+}

@@ -1,0 +1,22 @@
+[Desktop Entry]
+Name=TriangleGram
+Comment=Desktop version of TriangleGram - ToS breaking Telegram client
+TryExec=TriangleGram
+Exec=env DESKTOPINTEGRATION=1 TriangleGram -- %U
+Icon=io.github.BootTerminal.TriangleGram
+Terminal=false
+StartupWMClass=TriangleGram
+Type=Application
+Categories=Chat;Network;InstantMessaging;Qt;
+MimeType=x-scheme-handler/tg;x-scheme-handler/tonsite;
+Keywords=tg;chat;im;messaging;messenger;sms;telegram;tdesktop;
+Actions=quit;
+DBusActivatable=true
+SingleMainWindow=true
+X-GNOME-UsesNotifications=true
+X-GNOME-SingleWindow=true
+
+[Desktop Action quit]
+Exec=TriangleGram -quit
+Name=Quit TriangleGram
+Icon=application-exit

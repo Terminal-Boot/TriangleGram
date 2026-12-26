@@ -1,0 +1,53 @@
+#include "base/platform/win/base_layout_switch_win.h"
+
+#include <windows.h>
+#include <WinUser.h>
+#include <minwindef.h>
+
+namespace base::Platform {
+namespace {
+
+constexpr auto kMaxLayoutsCount = 1024;
+
+}
+
+bool SwitchKeyboardLayoutToEnglish() {
+	auto listSize = 0;
+	listSize = GetKeyboardLayoutList(0, nullptr);
+	if (!listSize || listSize > kMaxLayoutsCount) {
+		return false;
+	}
+	auto list = std::vector<HKL>(listSize, nullptr);
+	GetKeyboardLayoutList(list.size(), list.data());
+	auto selectedLayout = HKL();
+	auto selectedLevel = 0;
+	const auto offer = [&](HKL layout, int level) {
+		if (level > selectedLevel) {
+			selectedLayout = layout;
+			selectedLevel = level;
+		}
+	};
+	for (const auto layout : list) {
+		const auto languageId = reinterpret_cast<quintptr>(layout) & 0xFFFF;
+		const auto primaryId = languageId & 0x03FF;
+		const auto sublanguageId = (languageId >> 10);
+		if (primaryId == LANG_ENGLISH) {
+			if (sublanguageId == SUBLANG_ENGLISH_US) {
+				offer(layout, 3);
+			} else if (sublanguageId == SUBLANG_ENGLISH_UK) {
+				offer(layout, 2);
+			} else {
+				offer(layout, 1);
+			}
+		}
+	}
+	if (!selectedLayout) {
+		return false;
+	}
+	const auto previous = ActivateKeyboardLayout(
+		selectedLayout,
+		KLF_SETFORPROCESS);
+	return (previous != nullptr);
+}
+
+}

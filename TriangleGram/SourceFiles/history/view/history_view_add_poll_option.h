@@ -1,0 +1,27 @@
+#pragma once
+
+struct PollData;
+
+namespace Ui {
+class ChatStyle;
+}
+
+namespace Window {
+class SessionController;
+}
+
+namespace HistoryView {
+
+class Element;
+class ElementOverlayHost;
+
+void ShowAddPollOptionOverlay(
+	ElementOverlayHost &host,
+	not_null<QWidget*> parent,
+	not_null<Element*> view,
+	not_null<PollData*> poll,
+	FullMsgId context,
+	not_null<Window::SessionController*> controller,
+	not_null<const Ui::ChatStyle*> st);
+
+}

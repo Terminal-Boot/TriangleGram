@@ -1,0 +1,103 @@
+diff --git a/cmake/modules/FindFFMPEG.cmake b/cmake/modules/FindFFMPEG.cmake
+index cb3b16f..9cbc881 100644
+--- a/cmake/modules/FindFFMPEG.cmake
++++ b/cmake/modules/FindFFMPEG.cmake
+@@ -197,6 +197,31 @@ if (FFMPEG_INCLUDE_DIRS)
+   list(REMOVE_DUPLICATES FFMPEG_INCLUDE_DIRS)
+ endif ()
+ 
++if (FFMPEG_LIBRARIES)
++  find_package(PkgConfig QUIET)
++  if (PKG_CONFIG_FOUND)
++    set(_ffmpeg_pkg_modules)
++    foreach (_ffmpeg_component IN LISTS FFMPEG_FIND_COMPONENTS)
++      if (FFMPEG_${_ffmpeg_component}_FOUND)
++        list(APPEND _ffmpeg_pkg_modules "lib${_ffmpeg_component}")
++      endif ()
++    endforeach ()
++    pkg_check_modules(_ffmpeg_pkg QUIET ${_ffmpeg_pkg_modules})
++    if (_ffmpeg_pkg_FOUND)
++      set(_ffmpeg_pkg_matches TRUE)
++      foreach (_ffmpeg_component IN LISTS FFMPEG_FIND_COMPONENTS)
++        if (FFMPEG_${_ffmpeg_component}_FOUND AND
++            NOT FFMPEG_${_ffmpeg_component}_LIBRARY IN_LIST _ffmpeg_pkg_LINK_LIBRARIES)
++          set(_ffmpeg_pkg_matches FALSE)
++        endif ()
++      endforeach ()
++      if (_ffmpeg_pkg_matches)
++        set(FFMPEG_LIBRARIES ${_ffmpeg_pkg_LDFLAGS})
++      endif ()
++    endif ()
++  endif ()
++endif ()
++
+ include(FindPackageHandleStandardArgs)
+ find_package_handle_standard_args(FFMPEG
+   REQUIRED_VARS FFMPEG_INCLUDE_DIRS FFMPEG_LIBRARIES ${_ffmpeg_required_vars}
+diff --git a/heifio/CMakeLists.txt b/heifio/CMakeLists.txt
+index c729154..8984d1a 100644
+--- a/heifio/CMakeLists.txt
++++ b/heifio/CMakeLists.txt
+@@ -27,7 +27,7 @@ set_target_properties(heifio
+ target_compile_definitions(heifio
+         PUBLIC
+         LIBHEIF_EXPORTS
+-        HAVE_VISIBILITY)
++        LIBHEIF_STATIC_BUILD)
+ 
+ find_package(TIFF)
+ if (TIFF_FOUND)
+diff --git a/libheif/CMakeLists.txt b/libheif/CMakeLists.txt
+index bddfc6e..f99a36e 100644
+--- a/libheif/CMakeLists.txt
++++ b/libheif/CMakeLists.txt
+@@ -253,7 +253,7 @@ endif()
+ target_compile_definitions(heif
+         PUBLIC
+         LIBHEIF_EXPORTS
+-        HAVE_VISIBILITY)
++        LIBHEIF_STATIC_BUILD)
+ 
+ if (PLUGIN_LOADING_SUPPORTED_AND_ENABLED)
+     target_compile_definitions(heif PRIVATE ENABLE_PLUGIN_LOADING=1)
+diff --git a/libheif/image-items/image_item.cc b/libheif/image-items/image_item.cc
+index 97bc804..c1aa546 100644
+--- a/libheif/image-items/image_item.cc
++++ b/libheif/image-items/image_item.cc
+@@ -1199,6 +1199,10 @@ Result<std::shared_ptr<HeifPixelImage>> ImageItem::decode_image(const heif_decod
+                                                                 DecodeTraversalState decode_state,
+                                                                 bool decode_as_single_tile) const
+ {
++  if (++decode_state.nesting_level > decode_state.max_nesting_level) {
++    return Error{heif_error_Invalid_input, heif_suberror_Security_limit_exceeded, "Decode nesting limit exceeded"};
++  }
++
+   // Check for cycles before taking m_decode_mutex: a derived item that
+   // (transitively) references itself would otherwise re-enter decode_image()
+   // on the same ImageItem and self-deadlock on the non-recursive mutex.
+diff --git a/libheif/plugins/decoder_ffmpeg.cc b/libheif/plugins/decoder_ffmpeg.cc
+index 39f1503..58aab99 100644
+--- a/libheif/plugins/decoder_ffmpeg.cc
++++ b/libheif/plugins/decoder_ffmpeg.cc
+@@ -152,6 +152,8 @@ static void ffmpeg_deinit_plugin()
+ 
+ static int ffmpeg_does_support_format(heif_compression_format format)
+ {
++    if (format != heif_compression_HEVC) return 0;
++
+   switch(format) {
+   case heif_compression_HEVC:
+     // FFmpeg's HEVC decoder handles 8, 9, 10 and 12 bits per sample only (FFmpeg 6.1 and 7.1).
+diff --git a/libheif/security_limits.h b/libheif/security_limits.h
+index f41a37a..7f6a5f2 100644
+--- a/libheif/security_limits.h
++++ b/libheif/security_limits.h
+@@ -167,6 +167,8 @@ private:
+ struct DecodeTraversalState
+ {
+   std::set<heif_item_id> processed_ids;
++  uint32_t nesting_level = 0;
++  uint32_t max_nesting_level = 20;
+ 
+   uint32_t overlay_nesting = 0;         // number of overlays on the path to here
+   uint32_t max_overlay_nesting = 0;     // 0 == unlimited

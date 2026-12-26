@@ -1,0 +1,18 @@
+AntiScam for TriangleGram implements the behavior of the supplied antiscam.plugin 1.0.1.
+Original plugin author: @binbash_0.
+Database source: https://github.com/binbash-0/AntiScam-Plugin
+Database download: https://raw.githubusercontent.com/binbash-0/AntiScam-Plugin/refs/heads/main/scambase.json
+
+The database is maintained by a third party. A match is a warning from that source,
+not an official Telegram scam designation. Absence from the database is not a safety guarantee.
+
+The DLL downloads the complete public database on startup and every hour after a
+successful update. Failed updates are retried after five minutes. Profile IDs,
+messages and session keys are not sent with these requests.
+
+TriangleGram native plugins load only after successful entry of the local passcode.
+Install antiscam.dll in the plugins directory of the matching TriangleGram build.
+This plugin requires the TriangleGram reputation-provider API version 1.
+
+Copyright 2026 TriangleGram contributors.
+Native implementation licensed under GNU GPL version 3; see the LICENSE distributed with TriangleGram.

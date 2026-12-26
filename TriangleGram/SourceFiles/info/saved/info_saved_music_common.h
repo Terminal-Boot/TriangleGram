@@ -1,0 +1,29 @@
+#pragma once
+
+class PeerData;
+
+namespace Ui {
+class VerticalLayout;
+}
+
+namespace Info {
+class Controller;
+}
+
+namespace Info::Saved {
+
+struct MusicTag {
+	explicit MusicTag(not_null<PeerData*> peer)
+	: peer(peer) {
+	}
+
+	not_null<PeerData*> peer;
+};
+
+rpl::producer<bool> SetupSavedMusic(
+	not_null<Ui::VerticalLayout*> container,
+	not_null<Info::Controller*> controller,
+	not_null<PeerData*> peer,
+	rpl::producer<std::optional<QColor>> topBarColor);
+
+}

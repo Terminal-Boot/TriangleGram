@@ -1,0 +1,52 @@
+#pragma once
+
+#include "ui/widgets/continuous_sliders.h"
+
+namespace Media {
+namespace Player {
+struct TrackState;
+}
+
+namespace View {
+
+class PlaybackProgress {
+public:
+	PlaybackProgress();
+
+	void setValueChangedCallback(Fn<void(float64,float64)> callback) {
+		_valueChanged = std::move(callback);
+	}
+	void setInLoadingStateChangedCallback(Fn<void(bool)> callback) {
+		_inLoadingStateChanged = std::move(callback);
+	}
+	void setValue(float64 value, bool animated);
+	[[nodiscard]] float64 value() const;
+
+	void updateState(
+		const Player::TrackState &state,
+		float64 loadedTillPercent = 0.);
+	void updateLoadingState(float64 progress);
+
+private:
+	bool valueAnimationCallback(float64 now);
+	bool availableTillAnimationCallback(float64 now);
+	void setAvailableTill(float64 value);
+	void emitUpdatedValue();
+
+	anim::value a_value, a_availableTill;
+	Ui::Animations::Basic _valueAnimation, _availableTillAnimation;
+	Fn<void(float64,float64)> _valueChanged;
+
+	bool _inLoadingState = false;
+	Fn<void(bool)> _inLoadingStateChanged;
+
+	int64 _position = 0;
+	int64 _length = 0;
+	int64 _availableTill = -1;
+
+	bool _playing = false;
+
+};
+
+}
+}

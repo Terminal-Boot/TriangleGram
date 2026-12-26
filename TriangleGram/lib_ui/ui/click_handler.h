@@ -1,0 +1,137 @@
+#pragma once
+
+#include "base/basic_types.h"
+#include "base/flat_map.h"
+
+#include <QtCore/QVariant>
+
+class ClickHandler;
+using ClickHandlerPtr = std::shared_ptr<ClickHandler>;
+
+struct ClickContext {
+	Qt::MouseButton button = Qt::LeftButton;
+	QVariant other;
+};
+
+class ClickHandlerHost {
+protected:
+	virtual void clickHandlerActiveChanged(const ClickHandlerPtr &action, bool active) {
+	}
+	virtual void clickHandlerPressedChanged(const ClickHandlerPtr &action, bool pressed) {
+	}
+	virtual ~ClickHandlerHost() = 0;
+	friend class ClickHandler;
+
+};
+
+enum class EntityType : uchar;
+class ClickHandler {
+public:
+	virtual ~ClickHandler() {
+	}
+
+	virtual void onClick(ClickContext context) const = 0;
+
+	virtual QString url() const {
+		return QString();
+	}
+
+	virtual QString tooltip() const {
+		return QString();
+	}
+
+	virtual QString dragText() const {
+		return QString();
+	}
+
+	virtual QString copyToClipboardText() const {
+		return QString();
+	}
+	virtual QString copyToClipboardContextItemText() const {
+		return QString();
+	}
+
+	struct TextEntity {
+		EntityType type = EntityType();
+		QString data;
+	};
+	virtual TextEntity getTextEntity() const;
+
+	void setProperty(int id, QVariant value);
+	[[nodiscard]] const QVariant &property(int id) const;
+
+	static bool setActive(const ClickHandlerPtr &p, ClickHandlerHost *host = nullptr);
+
+	static bool clearActive(ClickHandlerHost *host = nullptr);
+
+	static void pressed();
+
+	static ClickHandlerPtr unpressed();
+
+	static ClickHandlerPtr getActive();
+	static ClickHandlerPtr getPressed();
+
+	static bool showAsActive(const ClickHandlerPtr &p);
+	static bool showAsPressed(const ClickHandlerPtr &p);
+	static void hostDestroyed(ClickHandlerHost *host);
+
+private:
+	static ClickHandlerHost *_activeHost;
+	static ClickHandlerHost *_pressedHost;
+
+	base::flat_map<int, QVariant> _properties;
+
+};
+
+class LeftButtonClickHandler : public ClickHandler {
+public:
+	void onClick(ClickContext context) const override final {
+		if (context.button == Qt::LeftButton) {
+			onClickImpl();
+		}
+	}
+
+protected:
+	virtual void onClickImpl() const = 0;
+
+};
+
+class GenericClickHandler : public ClickHandler {
+public:
+	GenericClickHandler(Fn<void()> handler)
+	: _handler([handler = std::move(handler)](ClickContext) { handler(); }) {
+	}
+	GenericClickHandler(Fn<void(ClickContext)> handler)
+	: _handler(std::move(handler)) {
+	}
+	void onClick(ClickContext context) const override {
+		if (_handler) {
+			_handler(context);
+		}
+	}
+
+private:
+	Fn<void(ClickContext)> _handler;
+
+};
+
+class LambdaClickHandler : public GenericClickHandler {
+public:
+	using GenericClickHandler::GenericClickHandler;
+
+	void onClick(ClickContext context) const override final {
+		if (context.button == Qt::LeftButton) {
+			GenericClickHandler::onClick(std::move(context));
+		}
+	}
+
+};
+
+void ActivateClickHandler(
+	not_null<QWidget*> guard,
+	ClickHandlerPtr handler,
+	ClickContext context);
+void ActivateClickHandler(
+	not_null<QWidget*> guard,
+	ClickHandlerPtr handler,
+	Qt::MouseButton button);

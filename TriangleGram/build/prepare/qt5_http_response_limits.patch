@@ -1,0 +1,42 @@
+--- a/src/network/access/qhttpnetworkreply.cpp
++++ b/src/network/access/qhttpnetworkreply.cpp
+@@ -481,6 +481,7 @@
+ 
+ qint64 QHttpNetworkReplyPrivate::readStatus(QAbstractSocket *socket)
+ {
++    constexpr int maxStatusLineSize = 1024 + 64;
+     if (fragment.isEmpty()) {
+         // reserve bytes for the status line. This is better than always append() which reallocs the byte array
+         fragment.reserve(32);
+@@ -518,6 +519,11 @@
+             fragment.append(c);
+         }
+ 
++        if (fragment.size() > maxStatusLineSize) {
++            fragment.clear();
++            return -1;
++        }
++
+         // is this a valid reply?
+         if (fragment.length() == 5 && !fragment.startsWith("HTTP/")) {
+             fragment.clear();
+@@ -566,6 +572,7 @@
+ 
+ qint64 QHttpNetworkReplyPrivate::readHeader(QAbstractSocket *socket)
+ {
++    constexpr int maxRawHeaderSize = 256 * 1024 + 4;
+     if (fragment.isEmpty()) {
+         // according to http://dev.opera.com/articles/view/mama-http-headers/ the average size of the header
+         // block is 381 bytes.
+@@ -588,6 +595,11 @@
+         } else {
+             fragment.append(c);
+             bytes++;
++
++            if (fragment.size() > maxRawHeaderSize) {
++                fragment.clear();
++                return -1;
++            }
+ 
+             if (c == '\n') {
+                 // check for possible header endings. As per HTTP rfc,

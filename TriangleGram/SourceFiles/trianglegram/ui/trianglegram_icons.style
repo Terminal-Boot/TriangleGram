@@ -1,0 +1,75 @@
+// Copyright @Radolyn, 2025
+
+using "ui/colors.palette";
+using "ui/chat/chat.style";
+using "ui/widgets/widgets.style";
+using "dialogs/dialogs.style";
+
+triGhostIcon: icon {{ "trianglegram/ghost", menuIconColor }};
+triGhostModeGlobalIcon: icon {{ "trianglegram/ghost_mode_global", historyPeerUserpicFg }};
+triEditsHistoryIcon: icon {{ "trianglegram/edits_history", menuIconColor }};
+triLReadMenuIcon: icon {{ "trianglegram/lread", menuIconColor }};
+triSReadMenuIcon: icon {{ "trianglegram/sread", menuIconColor }};
+triStreamerModeMenuIcon: icon {{ "trianglegram/streamer", menuIconColor }};
+triToBeginningMenuIcon: icon {{ "trianglegram/to_beginning", menuIconColor }};
+triRepeatMenuIcon: icon {{ "trianglegram/repeat", menuIconColor }};
+triContactsMutualIcon: icon {{ "trianglegram/contacts_mutual", contactsStatusFg }};
+triContactsMutualIconOver: icon {{ "trianglegram/contacts_mutual", contactsStatusFgOver }};
+
+messageFieldAttachIcon: icon {{ "trianglegram/message_field/attach", menuIconColor }};
+messageFieldCommandsIcon: icon {{ "trianglegram/message_field/commands", menuIconColor }};
+messageFieldEmojiIcon: icon {{ "trianglegram/message_field/emoji", menuIconColor }};
+messageFieldVoiceIcon: icon {{ "trianglegram/message_field/voice", menuIconColor }};
+messageFieldTTLIcon: icon {{ "trianglegram/message_field/ttl", menuIconColor }};
+messageFieldCocoonAiIcon: icon{
+	{ size(24px, 24px), transparent },
+	{ "chat/ai_letters-20x20", menuIconColor, point(2px, 2px) },
+	{ "chat/ai_star1-20x20", menuIconColor, point(2px, 2px) },
+	{ "chat/ai_star2-20x20", menuIconColor, point(2px, 2px) },
+};
+
+inChannelBadgeIcon: icon {{ "trianglegram/channel", msgInDateFg }};
+inChannelBadgeSelectedIcon: icon {{ "trianglegram/channel", msgInDateFgSelected }};
+outChannelBadgeIcon: icon {{ "trianglegram/channel", msgOutDateFg }};
+outChannelBadgeSelectedIcon: icon {{ "trianglegram/channel", msgOutDateFgSelected }};
+
+infoPartnerOfficialBadge: icon {{ "trianglegram/extera_official", profileVerifiedCheckBg }};
+infoPartnerSupporterBadge: icon {{ "trianglegram/extera_badge", profileVerifiedCheckBg }};
+
+winEnterWithGuestIcon: icon {{ "trianglegram/ghost_tray", windowFg }};
+
+editedIcon: IconEmoji{
+    icon: icon{{ "trianglegram/edited", windowFg }};
+    padding: margins(0px, 0px, 0px, 0px);
+    useIconColor: false;
+}
+
+deletedIcon: IconEmoji{
+    icon: icon{{ "trianglegram/trash_bin", windowFg }};
+    padding: margins(0px, 0px, 0px, 0px);
+    useIconColor: false;
+}
+
+burntIcon: IconEmoji{
+    icon: icon{{ "trianglegram/burnt", windowFg }};
+    padding: margins(0px, 0px, 0px, 0px);
+    useIconColor: false;
+}
+
+dialogsPartnerOfficialIcon: ThreeStateIcon {
+	icon: icon {{ "trianglegram/dialogs_extera_official", dialogsVerifiedIconBg }};
+	over: icon {{ "trianglegram/dialogs_extera_official", dialogsVerifiedIconBgOver }};
+	active: icon {{ "trianglegram/dialogs_extera_official", dialogsVerifiedIconBgActive }};
+}
+dialogsPartnerSupporterIcon: ThreeStateIcon {
+	icon: icon {{ "trianglegram/dialogs_extera_supporter", dialogsVerifiedIconBg }};
+	over: icon {{ "trianglegram/dialogs_extera_supporter", dialogsVerifiedIconBgOver }};
+	active: icon {{ "trianglegram/dialogs_extera_supporter", dialogsVerifiedIconBgActive }};
+}
+
+triHistoryFileInPlugin: icon {{ "trianglegram/history_file_plugin", historyFileInIconFg }};
+triHistoryFileInPluginSelected: icon {{ "trianglegram/history_file_plugin", historyFileInIconFgSelected }};
+triHistoryFileOutPlugin: icon {{ "trianglegram/history_file_plugin", historyFileOutIconFg }};
+triHistoryFileOutPluginSelected: icon {{ "trianglegram/history_file_plugin", historyFileOutIconFgSelected }};
+
+menuIconClearAttention: icon {{ "menu/clear", menuIconAttentionColor }};

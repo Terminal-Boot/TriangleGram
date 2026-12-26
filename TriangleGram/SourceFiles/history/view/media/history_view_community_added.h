@@ -1,0 +1,18 @@
+#pragma once
+
+class ChannelData;
+
+namespace HistoryView {
+
+class Element;
+class MediaGeneric;
+class MediaGenericPart;
+
+[[nodiscard]] auto GenerateCommunityAddedMedia(
+	not_null<Element*> parent,
+	not_null<ChannelData*> community
+) -> Fn<void(
+	not_null<MediaGeneric*>,
+	Fn<void(std::unique_ptr<MediaGenericPart>)>)>;
+
+}

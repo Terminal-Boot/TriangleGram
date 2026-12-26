@@ -1,0 +1,29 @@
+#pragma once
+
+#include "window/notifications_manager.h"
+
+namespace Platform {
+namespace Notifications {
+
+[[nodiscard]] bool SkipToastForCustom();
+void MaybePlaySoundForCustom(Fn<void()> playSound);
+void MaybeFlashBounceForCustom(Fn<void()> flashBounce);
+[[nodiscard]] bool WaitForInputForCustom();
+
+[[nodiscard]] bool Supported();
+[[nodiscard]] bool Enforced();
+[[nodiscard]] bool ByDefault();
+[[nodiscard]] bool VolumeSupported();
+void Create(Window::Notifications::System *system);
+
+}
+}
+
+
+#ifdef Q_OS_WIN
+#include "platform/win/notifications_manager_win.h"
+#elif defined Q_OS_MAC
+#include "platform/mac/notifications_manager_mac.h"
+#else
+#include "platform/linux/notifications_manager_linux.h"
+#endif

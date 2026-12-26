@@ -1,0 +1,73 @@
+if (CMAKE_SCRIPT_MODE_FILE)
+    file(STRINGS "${manifest}" paths ENCODING UTF-8)
+    file(REAL_PATH "${source}" root)
+    foreach(path IN LISTS paths)
+        set(input "${source}/${path}")
+        file(REAL_PATH "${input}" resolved)
+        cmake_path(IS_PREFIX root "${resolved}" NORMALIZE inside)
+        if (NOT inside OR IS_SYMLINK "${input}" OR IS_DIRECTORY "${input}")
+            message(FATAL_ERROR "Unexpected runtime input: ${path}")
+        endif()
+        file(READ "${input}" header LIMIT 16 HEX)
+        if (header MATCHES "^(54444624|53514c69746520666f726d6174203300)")
+            message(FATAL_ERROR "Refusing user data in runtime input: ${path}")
+        endif()
+        get_filename_component(parent "${destination}/${path}" DIRECTORY)
+        file(MAKE_DIRECTORY "${parent}")
+        file(COPY_FILE "${input}" "${destination}/${path}" ONLY_IF_DIFFERENT)
+    endforeach()
+    return()
+endif()
+
+function(trianglegram_copy_runtime name source subdir)
+    set(destination "${output_folder}")
+    if (is_multi_config)
+        string(APPEND destination "/$<CONFIG>")
+    endif()
+    string(APPEND destination "/${subdir}")
+    file(GLOB_RECURSE candidates CONFIGURE_DEPENDS RELATIVE "${source}" "${source}/*")
+    set(inputs "")
+    set(hex4 "[0-9a-f][0-9a-f][0-9a-f][0-9a-f]")
+    foreach(path IN LISTS candidates)
+        string(TOLOWER "${path}" lower)
+        if (lower MATCHES "(^|/)([.]|__pycache__|tdata|tdummy|key_data|desktopprivate|dumps?/|sessions?/|logs?/|userdata/|plugins/|${hex4}${hex4}${hex4}${hex4}s?(/|$))"
+            OR lower MATCHES "[.](session(-.*)?|db|sqlite[0-9]*|log|dmp|pyc|pyo|bak|pending|plugin)$")
+            continue()
+        endif()
+        if (subdir STREQUAL "python/extera")
+            if (NOT lower MATCHES "^((debugpy/(adapter/)?|extera_utils/|ui/)?[a-z0-9_]+[.]py|tl/api[.]tl|tg_bip39[.]txt|tg_[a-z_]+[.]md)$")
+                continue()
+            endif()
+        elseif (lower MATCHES "^lib/site-packages/")
+            if (NOT lower MATCHES "[.](py|pyd|pyi|dll|h|pxi|testcase|txt|pxd|tab|typed|xsl|md|pyx|zi|apache|bsd|rng|js)$"
+                AND NOT lower MATCHES "/(authors|installer|license(_apache)?|metadata|record|requested|wheel|zip-safe|zones|cacert[.]pem|bin/(idna|normalizer)[.]exe)$"
+                AND NOT lower MATCHES "^lib/site-packages/(pytz|tzdata)/zoneinfo/[-a-z0-9_+/]+$")
+                continue()
+            endif()
+        elseif (NOT lower MATCHES "^(python(w|3|312)?[.](exe|dll|cat|zip|_pth)|[a-z0-9_-]+[.](dll|pyd)|license[.]txt)$")
+            continue()
+        endif()
+        list(APPEND inputs "${path}")
+    endforeach()
+    if (NOT inputs)
+        message(FATAL_ERROR "No runtime files found in ${source}")
+    endif()
+    set(manifest "${CMAKE_CURRENT_BINARY_DIR}/${name}.files")
+    list(JOIN inputs "\n" contents)
+    file(CONFIGURE OUTPUT "${manifest}" CONTENT "@contents@\n" @ONLY NEWLINE_STYLE LF)
+    list(TRANSFORM inputs PREPEND "${destination}/" OUTPUT_VARIABLE outputs)
+    list(TRANSFORM inputs PREPEND "${source}/")
+    set(stamp "${CMAKE_CURRENT_BINARY_DIR}/${name}-$<CONFIG>.stamp")
+    add_custom_command(
+        OUTPUT "${stamp}"
+        BYPRODUCTS ${outputs}
+        COMMAND "${CMAKE_COMMAND}" "-Dsource=${source}" "-Ddestination=${destination}"
+            "-Dmanifest=${manifest}" -P "${CMAKE_CURRENT_FUNCTION_LIST_FILE}"
+        COMMAND "${CMAKE_COMMAND}" -E touch "${stamp}"
+        DEPENDS ${inputs} "${manifest}" "${CMAKE_CURRENT_FUNCTION_LIST_FILE}"
+        COMMENT "Updating ${subdir}"
+        VERBATIM
+    )
+    add_custom_target(${name} DEPENDS "${stamp}")
+    add_dependencies(TriangleGram ${name})
+endfunction()

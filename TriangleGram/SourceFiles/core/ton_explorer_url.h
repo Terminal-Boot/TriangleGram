@@ -1,0 +1,16 @@
+#pragma once
+
+namespace Main {
+class Session;
+}
+
+namespace Core {
+
+[[nodiscard]] QString TonExplorerUrl(
+	const QString &base,
+	const QString &route);
+[[nodiscard]] QString TonExplorerUrl(
+	not_null<Main::Session*> session,
+	const QString &route);
+
+}

@@ -1,0 +1,33 @@
+#pragma once
+
+#include "base/weak_ptr.h"
+
+namespace Ui {
+class ElasticScroll;
+}
+
+namespace HistoryView {
+
+class TouchScroll final : public base::has_weak_ptr {
+public:
+	TouchScroll(
+		Ui::ElasticScroll *scroll,
+		Fn<bool(QPoint delta, bool pressed)> fallback);
+
+	void start(QPoint travel);
+	[[nodiscard]] bool fling(QPoint delta);
+	void release();
+	void finish(bool cancelled = false);
+
+	[[nodiscard]] bool drag(QPoint delta);
+
+private:
+	bool scrollBy(QPoint delta, bool pressed);
+
+	Ui::ElasticScroll *_scroll = nullptr;
+	Fn<bool(QPoint delta, bool pressed)> _fallback;
+	bool _elastic = false;
+
+};
+
+}

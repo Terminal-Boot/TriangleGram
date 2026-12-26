@@ -1,0 +1,116 @@
+#pragma once
+
+#include <QtWidgets/QWidget>
+
+#include "base/timer.h"
+#include "spellcheck/platform/platform_spellcheck.h"
+#include "spellcheck/spellcheck_types.h"
+#include "ui/widgets/fields/input_field.h"
+
+#include <QtGui/QSyntaxHighlighter>
+#include <QtGui/QTextBlock>
+#include <QtWidgets/QMenu>
+#include <QtWidgets/QTextEdit>
+
+#include <rpl/event_stream.h>
+
+namespace Ui {
+class PopupMenu;
+}
+
+namespace Spellchecker {
+
+class SpellingHighlighter final : public QSyntaxHighlighter {
+
+public:
+	struct CustomContextMenuItem {
+		QString title;
+		Fn<void()> callback;
+	};
+
+	SpellingHighlighter(
+		not_null<Ui::InputField*> field,
+		rpl::producer<bool> enabled,
+		std::optional<CustomContextMenuItem> customContextMenuItem
+			= std::nullopt);
+
+	void contentsChange(int pos, int removed, int added);
+	void checkCurrentText();
+	bool enabled();
+
+	void addSpellcheckerActions(
+		not_null<QMenu*> parentMenu,
+		QTextCursor cursorForPosition,
+		Fn<void()> showMenuCallback,
+		QPoint mousePosition);
+
+	void fillSpellcheckerMenu(
+		not_null<QMenu*> menu,
+		QTextCursor cursorForPosition,
+		FnMut<void(int firstSuggestionIndex)> show);
+
+protected:
+	void highlightBlock(const QString &text) override;
+	bool eventFilter(QObject *o, QEvent *e) override;
+
+private:
+#ifdef QT_SPELLCHECK_UNDERLINE_FROM_CHROME
+	void updatePalette();
+#endif
+	void setEnabled(bool enabled);
+	void checkText(const QString &text);
+	void showSpellcheckerMenu();
+
+	void invokeCheckText(
+		int textPosition,
+		int textLength,
+		Fn<void(MisspelledWords &&ranges)> callback);
+
+	void checkChangedText();
+	void checkSingleWord(const MisspelledWord &singleWord);
+	MisspelledWords filterSkippableWords(MisspelledWords &ranges);
+	bool isSkippableWord(const MisspelledWord &range);
+	bool isSkippableWord(int position, int length);
+
+	bool hasUnspellcheckableTag(int begin, int length);
+	MisspelledWord getWordUnderPosition(int position);
+
+	QString documentText();
+	void updateDocumentText();
+	QString partDocumentText(int pos, int length);
+	int compareDocumentText(const QString &text, int textPos, int textLen);
+	QString _lastPlainText;
+
+	std::vector<QTextBlock> blocksFromRange(int pos, int length);
+
+	int size();
+	QTextBlock findBlock(int pos);
+
+	int _countOfCheckingTextAsync = 0;
+
+	QTextCharFormat _misspelledFormat;
+	QTextCursor _cursor;
+
+	MisspelledWords _cachedRanges;
+	EntitiesInText _cachedSkippableEntities;
+
+	int _addedSymbols = 0;
+	int _removedSymbols = 0;
+	int _lastPosition = 0;
+	bool _enabled = true;
+
+	bool _isLastKeyRepeat = false;
+
+	base::Timer _coldSpellcheckingTimer;
+
+	not_null<Ui::InputField*> _field;
+	not_null<QTextEdit*> _textEdit;
+	base::unique_qptr<Ui::PopupMenu> _menu;
+
+	const std::optional<CustomContextMenuItem> _customContextMenuItem;
+
+	rpl::lifetime _lifetime;
+
+};
+
+}

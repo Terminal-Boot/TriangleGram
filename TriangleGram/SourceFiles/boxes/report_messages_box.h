@@ -1,0 +1,36 @@
+#pragma once
+
+template <typename Object>
+class object_ptr;
+
+namespace Ui {
+class BoxContent;
+class Show;
+}
+
+namespace style {
+struct ReportBox;
+}
+
+namespace Window {
+class SessionController;
+}
+
+class HistoryItem;
+class PeerData;
+
+[[nodiscard]] object_ptr<Ui::BoxContent> ReportProfilePhotoBox(
+	not_null<PeerData*> peer,
+	not_null<PhotoData*> photo);
+
+void ShowReportMessageBox(
+	std::shared_ptr<Ui::Show> show,
+	not_null<PeerData*> peer,
+	const std::vector<MsgId> &ids,
+	const std::vector<StoryId> &stories,
+	const style::ReportBox *stOverride = nullptr,
+	Fn<Window::SessionController*()> resolveController = nullptr);
+
+void ShowReportEphemeralBox(
+	std::shared_ptr<Ui::Show> show,
+	not_null<HistoryItem*> item);

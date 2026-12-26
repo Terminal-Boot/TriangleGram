@@ -1,0 +1,53 @@
+#pragma once
+
+#include "media/audio/media_audio_ffmpeg_loader.h"
+#include "media/streaming/media_streaming_utility.h"
+
+namespace Media {
+
+struct ExternalSoundData {
+	FFmpeg::CodecPointer codec;
+	FFmpeg::FramePointer frame;
+	crl::time duration = 0;
+	float64 speed = 1.;
+	float64 volume = 1.;
+};
+
+struct ExternalSoundPart {
+	AudioMsgId audio;
+	gsl::span<FFmpeg::Packet> packets;
+};
+
+class ChildFFMpegLoader : public AbstractAudioFFMpegLoader {
+public:
+	ChildFFMpegLoader(std::unique_ptr<ExternalSoundData> &&data);
+
+	bool open(crl::time positionMs, float64 speed = 1.) override;
+
+	bool check(const Core::FileLocation &file, const QByteArray &data) override {
+		return true;
+	}
+
+	ReadResult readMore() override;
+	void enqueuePackets(std::deque<FFmpeg::Packet> &&packets) override;
+	void setForceToBuffer(bool force) override;
+	bool forceToBuffer() const override;
+
+	bool eofReached() const {
+		return _eofReached;
+	}
+
+	~ChildFFMpegLoader();
+
+private:
+	ReadResult readFromInitialFrame();
+
+	std::unique_ptr<ExternalSoundData> _parentData;
+	std::deque<FFmpeg::Packet> _queue;
+	bool _forceToBuffer = false;
+	bool _eofReached = false;
+	bool _readTillEnd = false;
+
+};
+
+}
