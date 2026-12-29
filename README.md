@@ -20,6 +20,31 @@ cmake --build out-release --config Release --target TriangleGram
 
 Для упаковки x64 подготовьте отдельно `cmake/win_directx_helper/modules/x64/d3d/d3dcompiler_47.dll` версии `10.0.22621.3233` и установите `pywin32` в окружении Python для сборки. Без этой библиотеки обычная конфигурация CMake выдаёт предупреждение, а упаковка переносимой версии x64 завершается ошибкой.
 
+## Автообновление из GitHub Releases (Windows x64)
+
+Сборка выше предназначена для разработки. Для распространяемого клиента один раз создайте ключи в защищённом каталоге вне репозитория. Закрытые ключи хранятся без пароля. Сохраните резервную копию, уберите `root.pem` в офлайн-хранилище и ограничьте доступ к `release.pem`. В сборочную среду передавайте только каталог `public`. Повторная генерация ключей разорвёт цепочку обновления установленных клиентов.
+
+```powershell
+python -m pip install cryptography pywin32
+$keys = "$HOME\TriangleGramSigning"
+python tools/github_release.py init $keys
+```
+
+С теми же настройками Qt и API, что и выше, соберите клиент в чистом каталоге. При первом переходе со сборки без автообновления установите вручную `TriangleGram.exe`, `Updater.exe` и папку `python` из Release.
+
+```powershell
+cmake -S . -B out-signed -G "Ninja Multi-Config" -DCMAKE_CONFIGURATION_TYPES=Release "-DDESKTOP_APP_QT_ROOT=$qtRoot" -DDESKTOP_APP_DISABLE_CRASH_REPORTS=ON -DDESKTOP_APP_DISABLE_AUTOUPDATE=OFF "-DTRIANGLEGRAM_UPDATE_KEYS=$keys/public"
+cmake --build out-signed --config Release --target TriangleGram
+```
+
+Для следующего выпуска создайте в корне `changelog.txt` в UTF-8 без BOM, если его ещё нет. Добавьте ровно одну строку для выпуска. Начните её с номера версии без отступа, затем поставьте пробел и напишите описание, например `7.4.5 Обновление клиента`. Затем обновите версию командой `python TriangleGram/build/set_version.py 7.4.5`, пересоберите приложение и подпишите результат на машине с ключом выпуска. Не запускайте клиент в каталоге сборки. Проверьте содержимое `python` перед упаковкой.
+
+```powershell
+python tools/github_release.py pack out-signed/Release $keys release-assets
+```
+
+Загрузите оба файла из нового каталога `release-assets` в черновик [релиза TriangleGram](https://github.com/Terminal-Boot/TriangleGram/releases), затем опубликуйте его как Latest. Не заменяйте пакет под тем же номером версии. Для 7.4.5 это `win-x64.txt` с числом `7004005` и подписанный `td-update-win-x64-7004005`. Клиент запрашивает номер через `releases/latest/download/`, скачивает пакет только для более новой версии и проверяет подпись, платформу и версию перед распаковкой. Установка завершается при перезапуске.
+
 ## Дополнительные службы
 
 Собственные настройки внешних служб можно передать через переменные окружения при запуске. Они не требуются для сборки.

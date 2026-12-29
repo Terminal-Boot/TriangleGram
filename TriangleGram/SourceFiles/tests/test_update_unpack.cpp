@@ -208,8 +208,8 @@ void TestFiles(const QString &parent, const QString &sentinel) {
 	ReplaceWord(changed, sizeOffset, 0xFFFFFFFE);
 	ReplaceWord(changed, sizeOffset + 4, 0xFFFFFFFE);
 	Reject(changed, parent, sentinel, "oversized byte array allocation");
-	Reject(payload.first(3), parent, sentinel, "truncated header");
-	Reject(payload.first(12), parent, sentinel, "truncated entry metadata");
+	Reject(payload.left(3), parent, sentinel, "truncated header");
+	Reject(payload.left(12), parent, sentinel, "truncated entry metadata");
 	Reject(payload.chopped(1), parent, sentinel, "truncated final entry");
 	Reject(payload + 'x', parent, sentinel, "trailing payload bytes");
 #ifndef Q_OS_WIN
@@ -273,7 +273,7 @@ void TestFiles(const QString &parent, const QString &sentinel) {
 	Case("existing output is never overwritten");
 	Check(!ExtractUpdateFiles(payload, kSignedVersion, directory),
 		"nonempty destination rejected");
-	Check(Read(directory + QLatin1String("/Telegram")) == "main program",
+	Check(Read(directory + '/' + entries.front().name) == "main program",
 		"existing output is unchanged");
 	Case("destination parent is a file");
 	Check(!ExtractUpdateFiles(payload, kSignedVersion, sentinel),
@@ -294,11 +294,12 @@ void TestCompression() {
 		Check(!error.isEmpty(), "decompression error provided");
 	};
 	reject(QByteArray(), "empty compressed payload");
-	reject(compressed.first(3), "truncated compression header");
+	reject(compressed.left(3), "truncated compression header");
 	reject(compressed.chopped(8), "truncated compressed bytes");
 	reject(compressed + 'x', "trailing compressed bytes");
 	auto corrupt = compressed;
-	corrupt[corrupt.size() / 2] ^= char(0x80);
+	const auto middle = corrupt.size() / 2;
+	corrupt[middle] = corrupt.at(middle) ^ char(0x80);
 	reject(corrupt, "corrupt compressed bytes");
 #if defined Q_OS_WIN && !defined TDESKTOP_USE_PACKAGED
 	constexpr auto kSizeOffset = LZMA_PROPS_SIZE;
