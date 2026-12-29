@@ -15,7 +15,7 @@ PRIVATE
 )
 
 target_include_directories(test_update_verify PRIVATE ${CMAKE_CURRENT_BINARY_DIR}/gen)
-add_dependencies(test_update_verify Telegram_update_keys)
+add_dependencies(test_update_verify TriangleGram_update_keys)
 
 target_link_libraries(test_update_verify
 PRIVATE
@@ -28,3 +28,8 @@ if (WIN32 AND DESKTOP_APP_WIN7_BASELINE)
 endif()
 
 set_target_properties(test_update_verify PROPERTIES RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR})
+
+
+add_executable(test_github_release ${src_loc}/tests/test_github_release.cpp)
+init_target(test_github_release "(tests)")
+target_include_directories(test_github_release PRIVATE ${src_loc})

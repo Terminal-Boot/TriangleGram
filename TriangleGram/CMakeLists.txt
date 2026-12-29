@@ -53,7 +53,14 @@ if (WIN32)
 endif()
 
 include(cmake/generate_update_keys.cmake)
-generate_update_keys(TriangleGram ${res_loc}/update)
+set(TRIANGLEGRAM_UPDATE_KEYS "" CACHE PATH "Public keys for signed GitHub releases")
+if (TRIANGLEGRAM_UPDATE_KEYS)
+    generate_update_keys(TriangleGram "${TRIANGLEGRAM_UPDATE_KEYS}")
+elseif (NOT DESKTOP_APP_DISABLE_AUTOUPDATE AND NOT DEFINED ENV{FLATPAK_ID})
+    message(FATAL_ERROR "Set TRIANGLEGRAM_UPDATE_KEYS to your public update directory (see README.md)")
+else()
+    generate_update_keys(TriangleGram ${res_loc}/update)
+endif()
 
 if (DESKTOP_APP_TEST_APPS OR TDESKTOP_BUILD_UPDATE_TESTS)
     include(cmake/test_update_verify.cmake)
@@ -865,6 +872,7 @@ PRIVATE
     core/update_channel.h
     core/update_checker.cpp
     core/update_checker.h
+    core/github_release.h
     core/update_keys.cpp
     core/update_keys.h
     core/update_unpack.cpp
@@ -3216,8 +3224,9 @@ if (NOT DESKTOP_APP_DISABLE_AUTOUPDATE AND NOT build_macstore AND NOT build_wins
         )
     endif()
 
-    if (DESKTOP_APP_SPECIAL_TARGET)
+    if (DESKTOP_APP_SPECIAL_TARGET OR TRIANGLEGRAM_UPDATE_KEYS)
         add_executable(Packer)
+        target_compile_definitions(Packer PRIVATE PACKER_DISABLE_PRIVATE)
         init_target(Packer)
 
         add_dependencies(TriangleGram Packer)
