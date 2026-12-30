@@ -3508,7 +3508,15 @@ void HistoryWidget::showHistory(
 				}
 
 				setMsgId(showAtMsgId, params);
-				if (_historyInited) {
+				if (_historyInited
+					&& showAtMsgId == ShowAtTheEndMsgId
+					&& params.animated == anim::type::instant) {
+					_scrollToAnimation.stop();
+					if (hasPendingResizedItems()) {
+						updateListSize();
+					}
+					synteticScrollToY(_scroll->computeScrollToY(ScrollMax));
+				} else if (_historyInited) {
 					DEBUG_LOG(("JumpToEnd(%1, %2, %3): "
 						"Showing instant at %4."
 						).arg(_history->peer->name()
@@ -6674,6 +6682,8 @@ void HistoryWidget::cornerButtonsShowAtPosition(
 		Data::MessagePosition position) {
 	if (!_peer) {
 		return;
+	} else if (position == Data::MaxMessagePosition) {
+		showHistory(_peer->id, ShowAtTheEndMsgId, anim::type::instant);
 	} else if (position == Data::UnreadMessagePosition) {
 		DEBUG_LOG(("JumpToEnd(%1, %2, %3): Show at unread requested."
 			).arg(_history->peer->name()

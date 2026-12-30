@@ -3819,7 +3819,11 @@ void ChatWidget::refreshUnreadCountBadge(std::optional<int> count) {
 
 void ChatWidget::cornerButtonsShowAtPosition(
 		Data::MessagePosition position) {
-	showAtPosition(position);
+	if (position == Data::MaxMessagePosition) {
+		showAtPosition(position, {}, anim::type::instant);
+	} else {
+		showAtPosition(position);
+	}
 }
 
 Data::Thread *ChatWidget::cornerButtonsThread() {

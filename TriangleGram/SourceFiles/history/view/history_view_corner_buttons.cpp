@@ -284,10 +284,16 @@ bool CornerButtons::eventFilter(QObject *o, QEvent *e) {
 }
 
 void CornerButtons::downClick() {
-	if (base::IsCtrlPressed() || !_replyReturn) {
+	if (base::IsCtrlPressed()) {
 		_delegate->cornerButtonsShowAtPosition(Data::UnreadMessagePosition);
-	} else {
+	} else if (base::IsShiftPressed() && _replyReturn) {
 		_delegate->cornerButtonsShowAtPosition(_replyReturn->position());
+	} else {
+		if (_replyReturn) {
+			clearReplyReturns();
+			updateJumpDownVisibility();
+		}
+		_delegate->cornerButtonsShowAtPosition(Data::MaxMessagePosition);
 	}
 }
 
