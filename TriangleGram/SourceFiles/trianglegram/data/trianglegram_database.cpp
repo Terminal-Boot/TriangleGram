@@ -51,6 +51,10 @@ auto MakeStorage() {
 				   column<DeletedMessage>(&DeletedMessage::dialogId),
 				   column<DeletedMessage>(&DeletedMessage::topicId),
 				   column<DeletedMessage>(&DeletedMessage::messageId)),
+		make_index("idx_deleted_message_userId_dialogId_messageId",
+				   column<DeletedMessage>(&DeletedMessage::userId),
+				   column<DeletedMessage>(&DeletedMessage::dialogId),
+				   column<DeletedMessage>(&DeletedMessage::messageId)),
 		make_index("idx_edited_message_userId_dialogId_messageId",
 				   column<EditedMessage>(&EditedMessage::userId),
 				   column<EditedMessage>(&EditedMessage::dialogId),
@@ -335,6 +339,10 @@ void addDeletedMessage(const DeletedMessage &message) {
 	try {
 		RequireReady();
 		storage->begin_transaction();
+		storage->remove_all<DeletedMessage>(where(
+			column<DeletedMessage>(&DeletedMessage::userId) == message.userId and
+			column<DeletedMessage>(&DeletedMessage::dialogId) == message.dialogId and
+			column<DeletedMessage>(&DeletedMessage::messageId) == message.messageId));
 		storage->insert(message);
 		storage->commit();
 	} catch (std::exception &ex) {
@@ -344,7 +352,7 @@ void addDeletedMessage(const DeletedMessage &message) {
 			}
 		} catch (...) {
 		}
-		LOG(("Failed to save edited message for some reason: %1").arg(ex.what()));
+		LOG(("Failed to save deleted message: %1").arg(ex.what()));
 	}
 }
 

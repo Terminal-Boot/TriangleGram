@@ -85,7 +85,18 @@ std::pair<std::string, std::vector<char>> serializeTextWithEntities(not_null<His
 }
 
 MTPVector<MTPMessageEntity> deserializeTextWithEntities(std::vector<char> serialized) {
-	return deserializeObject<MTPVector<MTPMessageEntity>>(serialized);
+	if (serialized.empty() || (serialized.size() % sizeof(mtpPrime))) {
+		return MTP_vector<MTPMessageEntity>();
+	}
+	auto buffer = mtpBuffer(serialized.size() / sizeof(mtpPrime));
+	std::memcpy(buffer.data(), serialized.data(), serialized.size());
+	auto from = static_cast<const mtpPrime*>(buffer.data());
+	const auto end = from + buffer.size();
+	auto result = MTPVector<MTPMessageEntity>();
+	if (!result.read(from, end) || from != end) {
+		return MTP_vector<MTPMessageEntity>();
+	}
+	return result;
 }
 
 int mapItemFlagsToMTPFlags(not_null<HistoryItem*> item) {

@@ -80,6 +80,7 @@
 
 #include "trianglegram/trianglegram_settings.h"
 #include "trianglegram/trianglegram_state.h"
+#include "trianglegram/data/messages_storage.h"
 
 
 namespace {
@@ -177,7 +178,9 @@ History::History(not_null<Data::Session*> owner, PeerId peerId)
 	updateCommunityRegistration();
 }
 
-History::~History() = default;
+History::~History() {
+	TriangleGramMessages::forgetDeletedMessagesRestore(this);
+}
 
 void History::clearLastKeyboard() {
 	if (lastKeyboardId) {
@@ -4161,11 +4164,16 @@ void History::insertMessageToBlocks(not_null<HistoryItem*> item) {
 	for (auto blockIndex = blocks.size(); blockIndex > 0;) {
 		const auto &block = blocks[--blockIndex];
 		for (auto itemIndex = block->messages.size(); itemIndex > 0;) {
-			if (block->messages[--itemIndex]->data()->date() <= itemDate) {
+			const auto previous = block->messages[--itemIndex]->data();
+			if (previous->date() < itemDate
+				|| (previous->date() == itemDate
+					&& (!item->isDeleted()
+						|| (IsServerMsgId(previous->id) && previous->id < item->id)))) {
 				++itemIndex;
 				addNewInTheMiddle(item, blockIndex, itemIndex);
 				const auto lastDate = chatListTimeId();
-				if (!lastDate || itemDate >= lastDate) {
+				if ((!lastDate || itemDate >= lastDate)
+					&& (!item->isDeleted() || blocks.back()->messages.back()->data() == item)) {
 					setLastMessage(item);
 					owner().notifyHistoryChangeDelayed(this);
 				}
@@ -4196,6 +4204,17 @@ void History::checkLocalMessages() {
 		if (!item->mainView() && goodDate(item->date())) {
 			insertMessageToBlocks(item);
 		}
+	}
+	if (TriangleGramSettings::getInstance().saveDeletedMessages()) {
+		for (const auto &item : _items) {
+			if (item->isDeleted()
+				&& !item->mainView()
+				&& goodDate(item->date())
+				&& TriangleGramMessages::isStoredDeletedMessage(item.get())) {
+				insertMessageToBlocks(item.get());
+			}
+		}
+		TriangleGramMessages::requestDeletedMessagesRestore(this);
 	}
 	if (peer->isChannel()
 		&& !_joinedMessage

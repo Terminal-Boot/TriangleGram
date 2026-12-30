@@ -61,7 +61,7 @@ void GenerateItems(
 	not_null<History*> history,
 	TriangleGramMessageBase message,
 	Fn<void(OwnedItem item, TimeId sentDate, MsgId)> callback) {
-	PeerData *from = history->owner().userLoaded(message.fromId);
+	PeerData *from = history->owner().peerLoaded(PeerId(message.fromId));
 	if (!from) {
 		from = history->owner().channelLoaded(message.fromId);
 	}

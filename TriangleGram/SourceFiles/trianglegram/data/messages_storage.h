@@ -1,9 +1,15 @@
-﻿// Copyright @Radolyn, 2026
+// Copyright @Radolyn, 2026
 #pragma once
 
 #include "trianglegram/data/entities.h"
 
+class History;
+
 namespace TriangleGramMessages {
+
+void requestDeletedMessagesRestore(not_null<History*> history);
+bool isStoredDeletedMessage(not_null<HistoryItem*> item);
+void forgetDeletedMessagesRestore(History *history);
 
 void addEditedMessage(not_null<HistoryItem *> item);
 std::vector<TriangleGramMessageBase> getEditedMessages(not_null<HistoryItem*> item, ID minId, ID maxId, int totalLimit);

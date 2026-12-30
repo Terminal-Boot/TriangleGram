@@ -7,6 +7,7 @@
 #include <QtCore/QFile>
 #include <cstdio>
 #include <stdexcept>
+#include <set>
 
 namespace base {
 void LogWriteMain(const QString &) {}
@@ -36,7 +37,70 @@ QByteArray Read(const QString &path) {
 
 int main(int argc, char *argv[]) {
 	auto application = QCoreApplication(argc, argv);
-	Check(argc == 2 && QDir::setCurrent(QString::fromLocal8Bit(argv[1])));
+	Check((argc == 2 || argc == 3) && QDir::setCurrent(QString::fromLocal8Bit(argv[1])));
+	if (argc == 3) {
+		const auto master = QByteArray(256, 'd');
+		Check(TriangleGramDatabase::initialize(bytes::make_span(master)));
+		const auto mode = QByteArray(argv[2]);
+		if (mode == "write") {
+			for (auto i = 1; i <= 260; ++i) {
+				auto row = DeletedMessage{};
+				row.userId = 321;
+				row.dialogId = 654;
+				row.messageId = i;
+				row.topicId = i % 2 ? 7 : 8;
+				row.text = "PRIVATE_DELETED_PERSISTENCE_TEST";
+				TriangleGramDatabase::addDeletedMessage(row);
+				TriangleGramDatabase::addDeletedMessage(row);
+			}
+			auto other = DeletedMessage{};
+			other.userId = 999;
+			other.dialogId = 654;
+			other.messageId = 260;
+			other.text = "OTHER_ACCOUNT";
+			TriangleGramDatabase::addDeletedMessage(other);
+		} else if (mode == "read") {
+			auto seen = std::set<int>();
+			auto cursor = ID(0);
+			for (;;) {
+				const auto page = TriangleGramDatabase::getDeletedMessages(321, 654, 0, 0, cursor, 128);
+				if (page.empty()) {
+					break;
+				}
+				Check(page.size() <= 128);
+				for (const auto &row : page) {
+					Check(row.userId == 321 && row.dialogId == 654);
+					Check(row.text == "PRIVATE_DELETED_PERSISTENCE_TEST");
+					Check(seen.insert(row.messageId).second);
+					Check(cursor == 0 || row.messageId < cursor);
+				}
+				cursor = page.back().messageId;
+			}
+			Check(seen.size() == 260);
+			Check(TriangleGramDatabase::getDeletedMessages(999, 654, 0, 0, 0, 128).size() == 1);
+			Check(TriangleGramDatabase::getDeletedMessages(321, 777, 0, 0, 0, 128).empty());
+			const auto slice = TriangleGramDatabase::getDeletedMessages(321, 654, 0, 100, 110, 128);
+			Check(slice.size() == 9 && slice.front().messageId == 109 && slice.back().messageId == 101);
+			Check(!Read("tdata/ayudata.db").contains("PRIVATE_DELETED_PERSISTENCE_TEST"));
+		} else if (mode == "clear") {
+			TriangleGramDatabase::clearDeletedMessages(321, 654, 7);
+		} else if (mode == "cleared") {
+			Check(!TriangleGramDatabase::hasDeletedMessages(321, 654, 7));
+			Check(TriangleGramDatabase::hasDeletedMessages(321, 654, 8));
+			Check(TriangleGramDatabase::hasDeletedMessages(999, 654, 0));
+			TriangleGramDatabase::removeDeletedMessage(321, 654, 260);
+			Check(TriangleGramDatabase::getDeletedMessages(321, 654, 0, 259, 261, 128).empty());
+			TriangleGramDatabase::clearDeletedMessages(321, 654, 0);
+		} else if (mode == "empty") {
+			Check(!TriangleGramDatabase::hasDeletedMessages(321, 654, 0));
+			Check(TriangleGramDatabase::hasDeletedMessages(999, 654, 0));
+		} else {
+			Check(false);
+		}
+		TriangleGramDatabase::shutdown();
+		puts("PASS deleted archive separate process");
+		return 0;
+	}
 	auto master = QByteArray(256, 'a');
 	auto other = QByteArray(256, 'b');
 	Check(TriangleGramDatabase::getCount() == 0);
