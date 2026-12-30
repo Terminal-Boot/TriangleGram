@@ -1,6 +1,8 @@
 
 function(desktop_app_parse_version file)
-    file(STRINGS ${file} lines)
+    get_filename_component(version_file "${file}" ABSOLUTE BASE_DIR "${CMAKE_CURRENT_SOURCE_DIR}")
+    set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${version_file}")
+    file(STRINGS "${version_file}" lines)
     foreach (line ${lines})
         string(REPLACE " " ";" parts ${line})
         list(GET parts 0 name)
