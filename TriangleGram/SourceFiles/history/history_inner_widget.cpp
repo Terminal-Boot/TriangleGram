@@ -4076,7 +4076,6 @@ void HistoryInner::showContextMenu(QContextMenuEvent *e, bool showFromTouch) {
 		}
 	}
 
-	TriangleGram::AddQuickMessageActions(_menu.get());
 	if (_menu->empty()) {
 		_menu = nullptr;
 		return;

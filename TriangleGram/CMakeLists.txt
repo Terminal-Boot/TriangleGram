@@ -254,7 +254,6 @@ set(trianglegram_files
         trianglegram/libs/sqlite/sqlite3.c
         trianglegram/libs/sqlite/sqlite3.h
         trianglegram/libs/sqlite/sqlite_orm.h
-        trianglegram/features/message_actions.cpp
         trianglegram/features/message_actions.h
         trianglegram/features/ext_config.cpp
         trianglegram/features/ext_config.h

@@ -158,25 +158,6 @@ void BuildQoLToggles(SectionBuilder &builder, TriangleGramSectionBuilder &sectio
 
 	BuildTranslator(builder, sectionExtras);
 	sectionExtras.addSectionDivider();
-	builder.addSubsectionTitle(rpl::single(QString::fromUtf8("Панель быстрых действий")));
-	for (auto slot = 0; slot != 5; ++slot) {
-		sectionExtras.addChooseButton({
-			.id = u"trianglegram/quickAction/"_q + QString::number(slot),
-			.title = rpl::single(QString::fromUtf8("Кнопка %1").arg(slot + 1)),
-			.initialSelection = TriangleGram::QuickActionSlot(slot),
-			.options = { QString::fromUtf8("Не показывать"), QString::fromUtf8("Ответить"),
-				QString::fromUtf8("Скопировать"), QString::fromUtf8("Переслать"),
-				QString::fromUtf8("Редактировать"), QString::fromUtf8("Удалить"),
-				QString::fromUtf8("Закрепить / открепить"), QString::fromUtf8("Выделить") },
-			.setter = [slot, controller = builder.controller()](int value) {
-				if (!TriangleGram::SetQuickActionSlot(slot, value)) {
-					controller->showToast(QString::fromUtf8("Не удалось сохранить настройку"));
-				}
-			},
-		});
-	}
-	builder.addDividerText(rpl::single(QString::fromUtf8("В меню сообщения показываются только доступные для него действия. Настройки применяются сразу.")));
-	sectionExtras.addSectionDivider();
 	builder.addSubsectionTitle(rpl::single(QString::fromUtf8("Двойной клик по сообщению")));
 	for (const auto right : { false, true }) {
 		for (const auto outgoing : { false, true }) {

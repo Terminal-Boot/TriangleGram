@@ -11,6 +11,13 @@ int main(int argc, char *argv[]) {
 	QTemporaryDir profile;
 	Check(profile.isValid() && QDir::setCurrent(profile.path()));
 	using namespace TriangleGram;
+	{
+		auto legacy = QSettings("tdata/message-actions.ini", QSettings::IniFormat);
+		legacy.setValue("quick/0", 6);
+		legacy.setValue("quick/4", 7);
+		legacy.sync();
+		Check(legacy.status() == QSettings::NoError);
+	}
 	for (const auto outgoing : { false, true }) {
 		for (const auto right : { false, true }) {
 			Check(GetMessageAction(outgoing, right) == MessageAction::Default);
@@ -27,21 +34,15 @@ int main(int argc, char *argv[]) {
 	Check(!SetMessageAction(false, false, MessageAction(-1)));
 	Check(!SetMessageAction(false, false, MessageAction(100)));
 	Check(GetMessageAction(false, false) == MessageAction::Reply);
-	Check(QuickActionSlot(0) == 1 && QuickActionSlot(4) == 7);
-	Check(SetQuickActionSlot(0, 6));
-	Check(QuickActionSlot(0) == 6 && QuickActionSlot(1) == 2);
-	Check(!SetQuickActionSlot(5, 1) && !SetQuickActionSlot(-1, 1));
-	Check(!SetQuickActionSlot(0, 8));
 	{
 		auto file = QSettings("tdata/message-actions.ini", QSettings::IniFormat);
 		file.setValue("left/incoming", 2147483647);
 		file.setValue("right/incoming", "broken");
-		file.setValue("quick/0", -1);
+		Check(file.value("quick/0").toInt() == 6);
 		file.sync();
 	}
 	Check(GetMessageAction(false, false) == MessageAction::Default);
 	Check(GetMessageAction(false, true) == MessageAction::Default);
-	Check(QuickActionSlot(0) == 0);
 	Check(GetMessageAction(true, false) == MessageAction::Edit);
-	puts("PASS independent mouse/direction preferences, quick slots, persistence and invalid configuration");
+	puts("PASS independent mouse/direction preferences, legacy settings, persistence and invalid configuration");
 }
