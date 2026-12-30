@@ -119,7 +119,6 @@ base::options::toggle OptionUseNewChatView({
 	.id = kOptionUseNewChatView,
 	.name = "New chat view",
 	.description = "Open chats through the new section.",
-	.defaultValue = true,
 });
 
 }
@@ -2091,7 +2090,9 @@ void MainWidget::showNewSection(
 	} else {
 		_mainSection = std::move(newMainSection);
 		_history->finishAnimating();
-		_history->showHistory(PeerId(), MsgId());
+		if (_history->peer() || !_history->isHidden()) {
+			_history->showHistory(PeerId(), MsgId());
+		}
 
 		if (const auto entry = _mainSection->activeChat(); entry.key) {
 			_controller->setActiveChatEntry(entry);

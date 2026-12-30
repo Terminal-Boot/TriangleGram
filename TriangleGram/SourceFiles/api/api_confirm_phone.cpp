@@ -28,7 +28,8 @@ void ConfirmPhone::resolve(
 			MTP_flags(0),
 			MTPVector<MTPbytes>(),
 			MTPstring(),
-			MTPBool())
+			MTPBool(),
+			MTPInputSimStatus())
 	)).done([=](const MTPauth_SentCode &result) {
 		_sendRequestId = 0;
 

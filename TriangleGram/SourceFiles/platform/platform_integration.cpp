@@ -2,7 +2,7 @@
 
 #if defined Q_OS_WINRT || defined Q_OS_WIN
 #include "platform/win/integration_win.h"
-#elif defined Q_OS_MAC
+#elif defined Q_OS_MACOS
 #include "platform/mac/integration_mac.h"
 #else
 #include "platform/linux/integration_linux.h"
@@ -32,5 +32,13 @@ Integration &Integration::Instance() {
 
 	return *GlobalInstance;
 };
+
+void Integration::requestConnectionCheck() {
+	_connectionCheckRequests.fire({});
+}
+
+rpl::producer<> Integration::connectionCheckRequests() const {
+	return _connectionCheckRequests.events();
+}
 
 }

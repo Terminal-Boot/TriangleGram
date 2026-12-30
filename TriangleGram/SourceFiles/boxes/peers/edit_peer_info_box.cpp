@@ -2697,7 +2697,9 @@ void Controller::saveTitle() {
 				MTPstring(),
 				MTP_string(now),
 				MTPstring(),
-				MTPstring()
+				MTPstring(),
+				MTPInputPhoto(),
+				MTPInputDocument()
 			)).done([=] {
 				continueSave();
 			}).fail(std::move(onFail)
@@ -2736,7 +2738,9 @@ void Controller::saveDescription() {
 				MTPstring(),
 				MTPstring(),
 				MTP_string(now),
-				MTPstring()
+				MTPstring(),
+				MTPInputPhoto(),
+				MTPInputDocument()
 			)).done([=] {
 				successCallback();
 			}).fail([=](const MTP::Error &error) {

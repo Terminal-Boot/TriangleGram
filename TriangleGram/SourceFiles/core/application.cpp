@@ -490,8 +490,20 @@ void Application::run() {
 
 	_savedWindows->startRestore();
 
-	TgPlugins::StartBadges();
-	TgPlugins::Plugins::Start();
+	const auto waiting = _lifetime.make_state<rpl::lifetime>();
+	passcodeLockValue(
+	) | rpl::on_next([=](bool locked) {
+		if (!locked) {
+			InvokeQueued(this, [=] {
+				if (!*waiting || passcodeLocked() || Quitting()) {
+					return;
+				}
+				waiting->destroy();
+				TgPlugins::StartBadges();
+				TgPlugins::Plugins::Start();
+			});
+		}
+	}, *waiting);
 
 	Test::Fire(u"launch_finished"_q);
 	Test::Start();

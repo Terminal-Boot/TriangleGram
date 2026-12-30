@@ -549,7 +549,7 @@ void PaintRow(
 					isDark ? QColor(255, 255, 255, 11) : QColor(15, 23, 42, 10));
 			}
 		}
-		if (!(flags & Flag::TopicJumpRipple)) {
+		if (row->hasRipple() && !(flags & Flag::TopicJumpRipple)) {
 			auto ripple = context.active
 				? st::dialogsRippleBgActive
 				: st::dialogsRippleBg;
@@ -1549,12 +1549,14 @@ void PaintCollapsedRow(
 				false,
 				true);
 		}
-		p.save();
-		auto clipPath = QPainterPath();
-		clipPath.addRoundedRect(QRectF(pill), radius, radius);
-		p.setClipPath(clipPath, Qt::IntersectClip);
-		row.paintRipple(p, 0, 0, context.width);
-		p.restore();
+		if (row.hasRipple()) {
+			p.save();
+			auto clipPath = QPainterPath();
+			clipPath.addRoundedRect(QRectF(pill), radius, radius);
+			p.setClipPath(clipPath, Qt::IntersectClip);
+			row.paintRipple(p, 0, 0, context.width);
+			p.restore();
+		}
 	} else {
 		p.fillRect(
 			full,

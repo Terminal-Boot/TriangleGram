@@ -4,6 +4,7 @@
 #include "history/view/history_view_corner_buttons.h"
 #include "history/history_drag_area.h"
 #include "history/history_item_helpers.h"
+#include "trianglegram/ui/scroll_backdrop.h"
 #include "history/history_view_highlight_manager.h"
 #include "history/history_view_top_toast.h"
 #include "history/history.h"
@@ -426,6 +427,7 @@ private:
 	void preloadHistoryIfNeeded();
 
 	void handleScroll();
+	void repaintScrollBackdrop();
 	void updateHistoryItemsByTimer();
 
 	[[nodiscard]] Dialogs::EntryState computeDialogsEntryState() const;
@@ -879,6 +881,9 @@ private:
 	base::Timer _updateHistoryItems;
 
 	crl::time _lastUserScrolled = 0;
+	TriangleGram::ScrollBackdrop _scrollBackdrop{ [this] {
+		repaintScrollBackdrop();
+	} };
 	bool _synteticScrollEvent = false;
 	Ui::Animations::Simple _scrollToAnimation;
 

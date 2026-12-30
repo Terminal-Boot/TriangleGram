@@ -1,6 +1,7 @@
 #include "trianglegram/ui/settings/settings_main.h"
 
 #include "core/version.h"
+#include "trianglegram/core_version.h"
 #include "lang_auto.h"
 #include "main/main_session.h"
 #include "plengine/settings/settings_plugins.h"
@@ -44,7 +45,12 @@ void BuildHeroCard(SectionBuilder &builder) {
 	builder.add([](const WidgetContext &ctx) -> SectionBuilder::WidgetToAdd {
 		auto card = object_ptr<Ui::RpWidget>(ctx.container);
 		const auto raw = card.data();
-		const auto cardH = style::ConvertScale(158);
+		const auto badgeText = TriangleGram::CoreVersionText();
+		const auto badgeH = std::max(
+			style::ConvertScale(22),
+			st::semiboldFont->height + style::ConvertScale(4));
+		const auto cardH = style::ConvertScale(110)
+			+ st::boxTitle.style.font->height + st::normalFont->height + badgeH;
 		raw->resize(raw->width(), cardH);
 		raw->paintRequest(
 		) | rpl::on_next([=] {
@@ -80,35 +86,36 @@ void BuildHeroCard(SectionBuilder &builder) {
 			const auto logoY = bounds.top() + style::ConvertScale(14);
 			const auto image = TriangleGramAssets::currentAppLogoPad();
 			if (!image.isNull()) {
-				const auto dpr = style::DevicePixelRatio();
-				const auto scaled = image.scaled(
-					logoSize * dpr,
-					logoSize * dpr,
-					Qt::KeepAspectRatio,
-					Qt::SmoothTransformation);
-				p.drawImage(QRect(logoX, logoY, logoSize, logoSize), scaled);
+				p.setRenderHint(QPainter::SmoothPixmapTransform);
+				p.drawImage(QRect(logoX, logoY, logoSize, logoSize), image);
 			}
 
 			const auto titleY = logoY + logoSize + style::ConvertScale(8);
 			p.setFont(st::boxTitle.style.font);
 			p.setPen(st::windowBoldFg);
+			const auto textWidth = std::max(0, bounds.width() - style::ConvertScale(28));
+			const auto textLeft = bounds.center().x() - textWidth / 2;
 			p.drawText(
-				QRect(bounds.left() + style::ConvertScale(12), titleY, bounds.width() - style::ConvertScale(24), st::boxTitle.style.font->height),
-				Qt::AlignHCenter | Qt::AlignVCenter,
-				QString("TriangleGram v") + QString::fromLatin1(AppVersionStr));
+				QRect(textLeft, titleY, textWidth, st::boxTitle.style.font->height),
+				Qt::AlignCenter,
+				st::boxTitle.style.font->elided(
+					u"TriangleGram v"_q + QString::fromLatin1(AppVersionStr),
+					textWidth));
 
 			const auto subY = titleY + st::boxTitle.style.font->height + style::ConvertScale(2);
 			p.setFont(st::normalFont);
 			p.setPen(st::windowSubTextFg);
 			p.drawText(
-				QRect(bounds.left() + style::ConvertScale(14), subY, bounds.width() - style::ConvertScale(28), st::normalFont->height),
-				Qt::AlignHCenter | Qt::AlignVCenter,
-				QString::fromUtf8("Приватность, Liquid Glass, плагины и кастомизация"));
+				QRect(textLeft, subY, textWidth, st::normalFont->height),
+				Qt::AlignCenter,
+				st::normalFont->elided(
+					u"Приватность, Liquid Glass и плагины"_q,
+					textWidth));
 
-			const auto badgeText = QString::fromUtf8("Liquid Glass UI");
 			p.setFont(st::semiboldFont);
-			const auto badgeW = st::semiboldFont->width(badgeText) + style::ConvertScale(18);
-			const auto badgeH = style::ConvertScale(20);
+			const auto badgeW = std::min(
+				std::max(0, bounds.width() - style::ConvertScale(16)),
+				st::semiboldFont->width(badgeText) + style::ConvertScale(18));
 			const auto badgeRect = QRect(
 				bounds.center().x() - badgeW / 2,
 				subY + st::normalFont->height + style::ConvertScale(8),
@@ -120,7 +127,12 @@ void BuildHeroCard(SectionBuilder &builder) {
 			p.setBrush(badgeBg);
 			p.drawRoundedRect(QRectF(badgeRect), badgeH / 2., badgeH / 2.);
 			p.setPen(st::windowActiveTextFg);
-			p.drawText(badgeRect, Qt::AlignCenter, badgeText);
+			p.drawText(
+				badgeRect,
+				Qt::AlignCenter,
+				st::semiboldFont->elided(
+					badgeText,
+					std::max(0, badgeW - style::ConvertScale(12))));
 		}, raw->lifetime());
 		return { .widget = std::move(card) };
 	});

@@ -29,58 +29,36 @@ struct CapturedBackdrop {
 	return uchar(std::clamp(int(v + 0.5f), 0, 255));
 }
 
-void BoxBlurHorizontal(const QImage &src, QImage &dst, int radius) {
-	const auto w = src.width();
-	const auto h = src.height();
-	const auto span = radius * 2 + 1;
-	for (auto y = 0; y < h; ++y) {
-		const auto *srow = reinterpret_cast<const QRgb*>(src.constScanLine(y));
-		auto *drow = reinterpret_cast<QRgb*>(dst.scanLine(y));
-		auto sr = 0;
-		auto sg = 0;
-		auto sb = 0;
-		for (auto i = -radius; i <= radius; ++i) {
-			const auto px = srow[std::clamp(i, 0, w - 1)];
-			sr += qRed(px);
-			sg += qGreen(px);
-			sb += qBlue(px);
-		}
-		for (auto x = 0; x < w; ++x) {
-			drow[x] = qRgb(sr / span, sg / span, sb / span);
-			const auto addPx = srow[std::min(x + radius + 1, w - 1)];
-			const auto subPx = srow[std::max(x - radius, 0)];
-			sr += qRed(addPx) - qRed(subPx);
-			sg += qGreen(addPx) - qGreen(subPx);
-			sb += qBlue(addPx) - qBlue(subPx);
-		}
-	}
+[[nodiscard]] inline QRgb Average3(QRgb a, QRgb b, QRgb c) {
+	return qRgb(
+		(qRed(a) + qRed(b) + qRed(c)) / 3,
+		(qGreen(a) + qGreen(b) + qGreen(c)) / 3,
+		(qBlue(a) + qBlue(b) + qBlue(c)) / 3);
 }
 
-void BoxBlurVertical(const QImage &src, QImage &dst, int radius) {
-	const auto w = src.width();
-	const auto h = src.height();
-	const auto span = radius * 2 + 1;
-	const auto strideSrc = src.bytesPerLine() / int(sizeof(QRgb));
-	const auto strideDst = dst.bytesPerLine() / int(sizeof(QRgb));
-	const auto *sbase = reinterpret_cast<const QRgb*>(src.constBits());
-	auto *dbase = reinterpret_cast<QRgb*>(dst.bits());
-	for (auto x = 0; x < w; ++x) {
-		auto sr = 0;
-		auto sg = 0;
-		auto sb = 0;
-		for (auto i = -radius; i <= radius; ++i) {
-			const auto px = sbase[std::clamp(i, 0, h - 1) * strideSrc + x];
-			sr += qRed(px);
-			sg += qGreen(px);
-			sb += qBlue(px);
+void BoxBlur(QImage &image, QImage &tmp) {
+	const auto w = image.width();
+	const auto h = image.height();
+	for (auto y = 0; y < h; ++y) {
+		const auto row = reinterpret_cast<const QRgb*>(image.constScanLine(y));
+		const auto to = reinterpret_cast<QRgb*>(tmp.scanLine(y));
+		to[0] = Average3(row[0], row[0], row[std::min(1, w - 1)]);
+		for (auto x = 1; x < w - 1; ++x) {
+			to[x] = Average3(row[x - 1], row[x], row[x + 1]);
 		}
-		for (auto y = 0; y < h; ++y) {
-			dbase[y * strideDst + x] = qRgb(sr / span, sg / span, sb / span);
-			const auto addPx = sbase[std::min(y + radius + 1, h - 1) * strideSrc + x];
-			const auto subPx = sbase[std::max(y - radius, 0) * strideSrc + x];
-			sr += qRed(addPx) - qRed(subPx);
-			sg += qGreen(addPx) - qGreen(subPx);
-			sb += qBlue(addPx) - qBlue(subPx);
+		if (w > 1) {
+			to[w - 1] = Average3(row[w - 2], row[w - 1], row[w - 1]);
+		}
+	}
+	for (auto y = 0; y < h; ++y) {
+		const auto above = reinterpret_cast<const QRgb*>(
+			tmp.constScanLine(std::max(0, y - 1)));
+		const auto row = reinterpret_cast<const QRgb*>(tmp.constScanLine(y));
+		const auto below = reinterpret_cast<const QRgb*>(
+			tmp.constScanLine(std::min(y + 1, h - 1)));
+		const auto to = reinterpret_cast<QRgb*>(image.scanLine(y));
+		for (auto x = 0; x < w; ++x) {
+			to[x] = Average3(above[x], row[x], below[x]);
 		}
 	}
 }
@@ -95,10 +73,8 @@ void BoxBlurVertical(const QImage &src, QImage &dst, int radius) {
 		return {};
 	}
 	out.setDevicePixelRatio(1.);
-	BoxBlurHorizontal(out, tmp, 1);
-	BoxBlurVertical(tmp, out, 1);
-	BoxBlurHorizontal(out, tmp, 1);
-	BoxBlurVertical(tmp, out, 1);
+	BoxBlur(out, tmp);
+	BoxBlur(out, tmp);
 
 	const auto satBoost = isDark ? 1.12f : 1.08f;
 	for (auto y = 0; y < h; ++y) {
@@ -118,15 +94,33 @@ void BoxBlurVertical(const QImage &src, QImage &dst, int radius) {
 	return out;
 }
 
+struct RgbView {
+	explicit RgbView(const QImage &image)
+	: pixels(reinterpret_cast<const QRgb*>(image.constBits()))
+	, stride(image.bytesPerLine() / int(sizeof(QRgb)))
+	, width(image.width())
+	, height(image.height()) {
+	}
+
+	[[nodiscard]] const QRgb *row(int y) const {
+		return pixels + y * stride;
+	}
+
+	const QRgb *pixels;
+	int stride;
+	int width;
+	int height;
+};
+
 inline void SampleBilinearRgb(
-		const QImage &img,
+		const RgbView &img,
 		float fx,
 		float fy,
 		float &outR,
 		float &outG,
 		float &outB) {
-	const auto w = img.width();
-	const auto h = img.height();
+	const auto w = img.width;
+	const auto h = img.height;
 	const auto cx = std::clamp(fx, 0.f, float(w - 1));
 	const auto cy = std::clamp(fy, 0.f, float(h - 1));
 	const auto x0 = int(cx);
@@ -135,8 +129,8 @@ inline void SampleBilinearRgb(
 	const auto y1 = std::min(y0 + 1, h - 1);
 	const auto tx = cx - float(x0);
 	const auto ty = cy - float(y0);
-	const auto *r0 = reinterpret_cast<const QRgb*>(img.constScanLine(y0));
-	const auto *r1 = reinterpret_cast<const QRgb*>(img.constScanLine(y1));
+	const auto *r0 = img.row(y0);
+	const auto *r1 = img.row(y1);
 	const auto c00 = r0[x0];
 	const auto c10 = r0[x1];
 	const auto c01 = r1[x0];
@@ -245,6 +239,8 @@ inline void SampleBilinearRgb(
 	const auto offX = qRound((rect.x() - cap.sample.x()) * scaleX);
 	const auto offY = qRound((rect.y() - cap.sample.y()) * scaleY);
 
+	const auto soft = RgbView(cap.soft);
+	const auto raw = RgbView(cap.raw);
 	const auto cx = float(gw) * 0.5f;
 	const auto cy = float(gh) * 0.5f;
 	const auto halfW = cx;
@@ -263,8 +259,8 @@ inline void SampleBilinearRgb(
 		const auto dy = py - cy;
 		const auto ay = std::abs(dy) - (halfH - r);
 		const auto sy = offY + y;
-		const auto *softRow = (sy >= 0 && sy < cap.soft.height())
-			? reinterpret_cast<const QRgb*>(cap.soft.constScanLine(sy))
+		const auto *softRow = (sy >= 0 && sy < soft.height)
+			? soft.row(sy)
 			: nullptr;
 
 		for (auto x = 0; x < gw; ++x) {
@@ -292,7 +288,7 @@ inline void SampleBilinearRgb(
 			}
 
 			if (distIn >= bevel || maxDisp <= 0.5f) {
-				const auto sx = std::clamp(offX + x, 0, cap.soft.width() - 1);
+				const auto sx = std::clamp(offX + x, 0, soft.width - 1);
 				const auto pxSoft = softRow ? softRow[sx] : baseColor.rgb();
 				const auto cr = float(qRed(pxSoft)) * invTint + tintR * tintAlpha;
 				const auto cg = float(qGreen(pxSoft)) * invTint + tintG * tintAlpha;
@@ -313,15 +309,15 @@ inline void SampleBilinearRgb(
 			float rr = 0.f, rg = 0.f, rb = 0.f;
 			const auto sampleX = fx - nx * disp;
 			const auto sampleY = fy - ny * disp;
-			SampleBilinearRgb(cap.soft, sampleX, sampleY, br, bg, bb);
+			SampleBilinearRgb(soft, sampleX, sampleY, br, bg, bb);
 			const auto rx = (sampleX + 0.5f) * sharpX - 0.5f;
 			const auto ry = (sampleY + 0.5f) * sharpY - 0.5f;
-			SampleBilinearRgb(cap.raw, rx, ry, rr, rg, rb);
+			SampleBilinearRgb(raw, rx, ry, rr, rg, rb);
 			if (t > 0.65f) {
 				const auto shift = disp * (t - 0.65f) * 0.14f;
 				float u = 0.f, v = 0.f;
-				SampleBilinearRgb(cap.raw, rx - nx * shift * sharpX, ry - ny * shift * sharpY, rr, u, v);
-				SampleBilinearRgb(cap.raw, rx + nx * shift * sharpX, ry + ny * shift * sharpY, u, v, rb);
+				SampleBilinearRgb(raw, rx - nx * shift * sharpX, ry - ny * shift * sharpY, rr, u, v);
+				SampleBilinearRgb(raw, rx + nx * shift * sharpX, ry + ny * shift * sharpY, u, v, rb);
 			}
 			auto cr = br * invClarity + rr * clarity;
 			auto cg = bg * invClarity + rg * clarity;

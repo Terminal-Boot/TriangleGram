@@ -8,6 +8,7 @@
 #if QT_VERSION < QT_VERSION_CHECK(6, 5, 0)
 #include "core/core_settings.h"
 #endif
+#include "main/main_domain.h"
 #include "base/random.h"
 #include "base/qt_connection.h"
 
@@ -134,6 +135,7 @@ private:
 	base::qt_connection _memoryTrim;
 	crl::time _memoryTrimmed = 0;
 #endif
+	rpl::lifetime _lifetime;
 
 };
 
@@ -174,6 +176,22 @@ LinuxIntegration::LinuxIntegration()
 
 void LinuxIntegration::init() {
 	initSystemSleep();
+
+	Core::App().domain().activeChanges(
+	) | rpl::take(1) | rpl::on_next([=] {
+		const auto weak = base::make_weak(this);
+		auto monitor = Gio::NetworkMonitor::get_default();
+		const auto id = monitor.signal_network_changed().connect([=](
+				Gio::NetworkMonitor,
+				gboolean) {
+			crl::on_main(weak, [=] {
+				requestConnectionCheck();
+			});
+		});
+		_lifetime.add([=]() mutable {
+			monitor.disconnect(id);
+		});
+	}, _lifetime);
 
 	XdpInhibit::InhibitProxy::new_for_bus(
 		Gio::BusType::SESSION_,
@@ -221,8 +239,11 @@ void LinuxIntegration::initSystemSleep() {
 				return;
 			}
 			Logind::Manager(_logindProxy).signal_prepare_for_sleep().connect(
-				crl::guard(this, [](Logind::Manager, gboolean) {
+				crl::guard(this, [=](Logind::Manager, gboolean start) {
 					Core::App().notifySystemSleep();
+					if (!start) {
+						requestConnectionCheck();
+					}
 				}));
 		}));
 }

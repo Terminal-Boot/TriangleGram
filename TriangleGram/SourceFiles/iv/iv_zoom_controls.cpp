@@ -7,6 +7,7 @@
 #include "ui/widgets/labels.h"
 #include "ui/widgets/menu/menu.h"
 #include "ui/widgets/menu/menu_action.h"
+#include "ui/widgets/menu/menu_item_surface.h"
 #include "ui/widgets/tooltip.h"
 #include "ui/rect.h"
 #include "styles/style_iv.h"
@@ -178,7 +179,12 @@ void ZoomMenuAction::init() {
 
 void ZoomMenuAction::paintEvent(QPaintEvent *event) {
 	auto p = QPainter(this);
-	p.setPen(_st.itemFg);
+	const auto modern = TriangleGramUiSettings::isModernUi();
+	const auto selected = modern && isSelected();
+	if (modern) {
+		Ui::Menu::PaintItemSurface(p, _st, rect(), selected);
+	}
+	p.setPen(selected ? _st.itemFgOver : _st.itemFg);
 	_text.draw(p, {
 		.position = QPoint(
 			_st.itemIconPosition.x(),

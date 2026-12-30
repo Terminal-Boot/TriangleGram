@@ -170,6 +170,7 @@ void SendSimpleMedia(SendAction action, MTPInputMedia inputMedia) {
 			Data::Histories::ReplyToPlaceholder(),
 			std::move(inputMedia),
 			MTPstring(),
+			MTPVector<MTPTranscriptionTimestamp>(),
 			MTP_long(randomId),
 			MTPReplyMarkup(),
 			MTPvector<MTPMessageEntity>(),
@@ -319,6 +320,7 @@ void SendExistingMedia(
 				Data::Histories::ReplyToPlaceholder(),
 				inputMedia(),
 				MTP_string(captionText),
+				MTPVector<MTPTranscriptionTimestamp>(),
 				MTP_long(randomId),
 				MTPReplyMarkup(),
 				sentEntities,
@@ -614,6 +616,7 @@ void SendMusicSelectionBatch(
 							MTPstring()))
 						: inputMedia),
 					MTP_string(item.caption.text),
+					MTPVector<MTPTranscriptionTimestamp>(),
 					MTP_long(item.randomId),
 					MTPReplyMarkup(),
 					entities,
@@ -955,6 +958,7 @@ bool SendDice(MessageToSend &message) {
 					MTP_bytes(seed))
 				: MTP_inputMediaDice(MTP_string(emoji))),
 			MTP_string(),
+			MTPVector<MTPTranscriptionTimestamp>(),
 			MTP_long(randomId),
 			MTPReplyMarkup(),
 			MTP_vector<MTPMessageEntity>(),

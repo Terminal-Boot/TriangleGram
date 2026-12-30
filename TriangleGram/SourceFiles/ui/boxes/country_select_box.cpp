@@ -8,6 +8,7 @@
 #include "ui/effects/ripple_animation.h"
 #include "ui/widgets/multi_select.h"
 #include "ui/widgets/scroll_area.h"
+#include "settings/settings_row_surface.h"
 #include "ui/painter.h"
 #include "ui/screen_reader_mode.h"
 #include "ui/ui_utility.h"
@@ -369,7 +370,15 @@ void CountrySelectBox::Inner::paintEvent(QPaintEvent *e) {
 		const auto y = rowTop(i);
 		const auto row = QRect(0, y, width(), _rowHeight);
 
-		p.fillRect(row, selected ? st::countryRowBgOver : st::countryRowBg);
+		if (selected && TriangleGramUiSettings::isModernUi()) {
+			p.fillRect(row, st::countryRowBg);
+			p.save();
+			p.translate(row.topLeft());
+			::Settings::RowSurface::Paint(p, row.size(), st::countryRowBgOver->c);
+			p.restore();
+		} else {
+			p.fillRect(row, selected ? st::countryRowBgOver : st::countryRowBg);
+		}
 		if (i < int(_ripples.size()) && _ripples[i]) {
 			_ripples[i]->paint(p, 0, y, width());
 			if (_ripples[i]->empty()) {
@@ -463,7 +472,7 @@ void CountrySelectBox::Inner::mousePressEvent(QMouseEvent *e) {
 	if (!ripple) {
 		ripple = std::make_unique<RippleAnimation>(
 			st::countryRipple,
-			RippleAnimation::RectMask(QSize(width(), _rowHeight)),
+			::Settings::RowSurface::RippleMask(QSize(width(), _rowHeight)),
 			[=] { updateRow(index); });
 		ripple->add(e->pos() - QPoint(0, rowTop(index)));
 	}

@@ -71,6 +71,9 @@ constexpr auto kRequestTimeLimit = 60 * crl::time(1000);
 			data.vreply_to() ? *data.vreply_to() : MTPMessageReplyHeader(),
 			data.vdate(),
 			data.vmessage(),
+			(data.vtranscription_timestamps()
+				? *data.vtranscription_timestamps()
+				: MTPVector<MTPTranscriptionTimestamp>()),
 			data.vmedia() ? *data.vmedia() : MTPMessageMedia(),
 			data.vreply_markup() ? *data.vreply_markup() : MTPReplyMarkup(),
 			(data.ventities()

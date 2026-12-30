@@ -9,6 +9,12 @@
 namespace Ui::Menu {
 namespace {
 
+[[nodiscard]] int SubmenuArrowSkip(const style::Menu &st) {
+	return TriangleGramUiSettings::isModernUi()
+		? std::max(st.itemRightSkip, style::ConvertScale(15))
+		: st.itemRightSkip;
+}
+
 [[nodiscard]] TextWithEntities ParseMenuItem(const QString &text) {
 	auto result = TextWithEntities();
 	result.text.reserve(text.size());
@@ -104,19 +110,23 @@ void Action::paintText(Painter &p) {
 }
 
 void Action::paint(Painter &p) {
+	const auto modern = TriangleGramUiSettings::isModernUi();
 	const auto enabled = isEnabled();
-	const auto selected = isSelected();
+	const auto selected = isSelected() && (enabled || !modern);
 	paintBackground(p, selected);
 	if (enabled) {
 		RippleButton::paintRipple(p, 0, 0);
 	}
-	if (const auto icon = (selected ? _iconOver : _icon)) {
+	const auto icon = selected && (_iconOver || !modern) ? _iconOver : _icon;
+	if (icon && !enabled && modern) {
+		icon->paint(p, _st.itemIconPosition, width(), _st.itemFgDisabled->c);
+	} else if (icon) {
 		icon->paint(p, _st.itemIconPosition, width());
 	}
 	p.setPen(selected ? _st.itemFgOver : (enabled ? _st.itemFg : _st.itemFgDisabled));
 	paintText(p);
 	if (hasSubmenu()) {
-		const auto skip = _st.itemRightSkip;
+		const auto skip = SubmenuArrowSkip(_st);
 		const auto left = width() - skip - _st.arrow.width();
 		const auto top = (_height - _st.arrow.height()) / 2;
 		if (enabled) {
@@ -169,7 +179,7 @@ void Action::setMarkedText(
 	const auto &padding = _st.itemPadding;
 
 	const auto additionalWidth = hasSubmenu()
-		? (_st.itemRightSkip + _st.arrow.width())
+		? (SubmenuArrowSkip(_st) + _st.arrow.width())
 		: (!shortcut.isEmpty())
 		? (_st.itemRightSkip + _st.itemStyle.font->width(shortcut))
 		: 0;

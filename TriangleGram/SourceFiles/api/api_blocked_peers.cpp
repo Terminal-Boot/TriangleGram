@@ -76,6 +76,7 @@ void BlockedPeers::block(not_null<PeerData*> peer) {
 	}
 	const auto requestId = _api.request(MTPcontacts_Block(
 		MTP_flags(0),
+		MTPint(),
 		peer->input()
 	)).done([=] {
 		const auto data = _blockRequests.take(peer);

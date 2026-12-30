@@ -21,6 +21,7 @@
 #include "settings/sections/settings_premium.h"
 #include "settings/settings_builder.h"
 #include "settings/settings_common_session.h"
+#include "settings/settings_row_surface.h"
 #include "ui/boxes/confirm_box.h"
 #include "ui/empty_userpic.h"
 #include "ui/filter_icons.h"
@@ -80,6 +81,7 @@ private:
 	};
 
 	void paintEvent(QPaintEvent *e) override;
+	QImage prepareRippleMask() const override;
 
 	void setup(const Data::ChatFilter &filter, const QString &status);
 	void setState(State state, bool force = false);
@@ -275,13 +277,17 @@ void FilterRowButton::setColorIndexProgress(float64 progress) {
 	}
 }
 
-void FilterRowButton::paintEvent(QPaintEvent *e) {
+QImage FilterRowButton::prepareRippleMask() const {
+	return RowSurface::RippleMask(size());
+}
+
+void FilterRowButton::paintEvent(QPaintEvent *) {
 	auto p = Painter(this);
 
 	const auto over = isOver() || isDown();
 	if (_state == State::Normal) {
 		if (over) {
-			p.fillRect(e->rect(), st::windowBgOver);
+			RowSurface::Paint(p, size(), st::windowBgOver->c);
 		}
 		RippleButton::paintRipple(p, 0, 0);
 

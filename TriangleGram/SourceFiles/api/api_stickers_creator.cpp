@@ -78,7 +78,8 @@ constexpr auto kStickerSide = 512;
 			MTP_int(size.height()),
 			MTPint(),
 			MTPdouble(),
-			MTPstring()));
+			MTPstring(),
+			MTPVideoMessageDisplayMetadata()));
 	} else {
 		attributes.push_back(MTP_documentAttributeImageSize(
 			MTP_int(size.width()),
@@ -511,7 +512,8 @@ void StickerUpload::uploadReady(const MTPInputFile &file) {
 			MTP_int(size.height()),
 			MTPint(),
 			MTPdouble(),
-			MTPstring()));
+			MTPstring(),
+			MTPVideoMessageDisplayMetadata()));
 	} else {
 		attributes.push_back(MTP_documentAttributeImageSize(
 			MTP_int(size.width()),

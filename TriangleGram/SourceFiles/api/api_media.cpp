@@ -40,7 +40,8 @@ MTPVector<MTPDocumentAttribute> ComposeSendingDocumentAttributes(
 				MTP_int(dimensions.height()),
 				MTPint(),
 				MTP_double(startTs / 1000.),
-				MTPstring()));
+				MTPstring(),
+				MTPVideoMessageDisplayMetadata()));
 		} else {
 			attributes.push_back(MTP_documentAttributeImageSize(
 				MTP_int(dimensions.width()),

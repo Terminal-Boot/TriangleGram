@@ -51,7 +51,9 @@ public:
 	explicit SessionData(not_null<Session*> creator) : _owner(creator) {
 	}
 
-	void notifyConnectionInited(const SessionOptions &options);
+	void notifyConnectionInited(
+		const SessionOptions &options,
+		uint64 reInitGeneration);
 	void setOptions(SessionOptions options) {
 		QWriteLocker locker(&_optionsLock);
 		_options = options;
@@ -59,6 +61,14 @@ public:
 	[[nodiscard]] SessionOptions options() const {
 		QReadLocker locker(&_optionsLock);
 		return _options;
+	}
+	void advanceReInitGeneration() {
+		QWriteLocker locker(&_optionsLock);
+		++_reInitGeneration;
+	}
+	[[nodiscard]] uint64 reInitGeneration() const {
+		QReadLocker locker(&_optionsLock);
+		return _reInitGeneration;
 	}
 
 	not_null<QReadWriteLock*> toSendMutex() {
@@ -109,6 +119,7 @@ private:
 	mutable QMutex _ownerMutex;
 
 	SessionOptions _options;
+	uint64 _reInitGeneration = 0;
 	mutable QReadWriteLock _optionsLock;
 
 	base::flat_map<mtpRequestId, SerializedRequest> _toSend;
@@ -132,7 +143,7 @@ public:
 	~Session();
 
 	void start();
-	void reInitConnection();
+	void prepareReInitConnection();
 	void setConnectionNotInited();
 
 	void restart();
@@ -161,7 +172,7 @@ public:
 	void notifyDcConnectionInited();
 
 	void ping();
-	void cancel(mtpRequestId requestId, mtpMsgId msgId);
+	void cancel(mtpRequestId requestId);
 	int requestState(mtpRequestId requestId) const;
 	int getState() const;
 	QString transport() const;

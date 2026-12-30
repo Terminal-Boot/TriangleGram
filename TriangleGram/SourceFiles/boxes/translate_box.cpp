@@ -393,6 +393,7 @@ bool ShowRichArticlePage(
 				MTP_vector<MTPint>(1, MTP_int(msgId)),
 				MTPVector<MTPInputRichMessage>(),
 				MTP_string(id.twoLetterCode()),
+				MTPstring(),
 				MTPstring())
 		).done([=](const MTPmessages_TranslatedRichMessage &result) {
 			state->requestId = 0;

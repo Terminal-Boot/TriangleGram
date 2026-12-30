@@ -39,7 +39,21 @@ MediaPreviewWidget::MediaPreviewWidget(
 	setAttribute(Qt::WA_TransparentForMouseEvents);
 	_controller->session().downloaderTaskFinished(
 	) | rpl::on_next([=] {
-		update();
+		if (isHidden() || _hiding || _cacheStatus == CacheLoaded) {
+			return;
+		}
+		if (_lottie || (_gif && _gif->started())) {
+			return;
+		}
+		if (_document && _document->sticker()
+			&& !_document->dimensions.isEmpty()
+			&& !_document->isPremiumSticker()) {
+			const auto area = updateArea();
+			const auto extra = _emojiList.empty() ? 0 : (2 * _emojiSize);
+			update(0, area.top() - extra, width(), area.height() + extra);
+		} else {
+			update();
+		}
 	}, lifetime());
 
 	style::PaletteChanged(

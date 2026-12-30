@@ -3441,6 +3441,7 @@ void StartRuntime() {
 		QFile::remove(StartMarkerPath());
 	});
 	Call(u"init"_q, QJsonObject{
+		{ u"include_list"_q, false },
 		{ u"plugins"_q, DataPath() + u"plugins"_q },
 		{ u"settings"_q, DataPath() + u"settings"_q },
 		{ u"safe_mode"_q, TgPlugins::Bool(u"plugins_safe_mode"_q) },

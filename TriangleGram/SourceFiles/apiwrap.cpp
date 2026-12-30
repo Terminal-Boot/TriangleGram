@@ -1003,6 +1003,10 @@ void ApiWrap::requestMoreDialogs(Data::Folder *folder) {
 		}, [&](const auto &data) {
 			_session->data().processUsers(data.vusers());
 			_session->data().processChats(data.vchats());
+			Data::ApplyResponseTopics(
+				&_session->data(),
+				data.vtopics(),
+				data.vmessages().v);
 			_session->data().applyDialogs(
 				folder,
 				data.vmessages().v,
@@ -1207,6 +1211,10 @@ mtpRequestId ApiWrap::sendPinnedDialogsRequest(
 		result.match([&](const MTPDmessages_peerDialogs &data) {
 			_session->data().processUsers(data.vusers());
 			_session->data().processChats(data.vchats());
+			Data::ApplyResponseTopics(
+				&_session->data(),
+				data.vtopics(),
+				data.vmessages().v);
 			_session->data().clearPinnedChats(folder);
 			_session->data().applyDialogs(
 				folder,
@@ -1987,6 +1995,7 @@ void ApiWrap::joinChannel(not_null<ChannelData*> channel) {
 			Data::PeerUpdate::Flag::ChannelAmIn);
 	} else if (!_channelAmInRequests.contains(channel)) {
 		const auto requestId = request(MTPchannels_JoinChannel(
+			MTP_flags(0),
 			channel->inputChannel()
 		)).done([=](const MTPmessages_ChatInviteJoinResult &result) {
 			_channelAmInRequests.remove(channel);
@@ -5216,6 +5225,7 @@ void ApiWrap::sendMessage(
 					Data::Histories::ReplyToPlaceholder(),
 					Data::WebPageForMTP(message.webPage, true),
 					msgText,
+					MTPVector<MTPTranscriptionTimestamp>(),
 					MTP_long(randomId),
 					MTPReplyMarkup(),
 					sentEntities,
@@ -5614,6 +5624,7 @@ void ApiWrap::sendMediaWithRandomId(
 					MTPstring()))
 				: media),
 			MTP_string(caption.text),
+			MTPVector<MTPTranscriptionTimestamp>(),
 			MTP_long(randomId),
 			MTPReplyMarkup(),
 			sentEntities,
@@ -5703,6 +5714,7 @@ void ApiWrap::sendMultiPaidMedia(
 				MTP_vector<MTPInputMedia>(std::move(medias)),
 				MTPstring()),
 			MTP_string(caption.text),
+			MTPVector<MTPTranscriptionTimestamp>(),
 			MTP_long(randomId),
 			MTPReplyMarkup(),
 			sentEntities,

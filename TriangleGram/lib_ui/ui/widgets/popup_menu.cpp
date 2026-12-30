@@ -582,7 +582,16 @@ void PopupMenu::popupSubmenu(
 		const auto padding = _useTransparency
 			? _boxShadow.extend()
 			: QMargins(st::lineWidth, 0, st::lineWidth, 0);
-		QPoint p(_inner.x() + (style::RightToLeft() ? padding.right() : (_inner.width() - padding.left())), _inner.y() + actionTop);
+		const auto offset = TriangleGramUiSettings::isModernUi()
+			? (_st.scrollPadding.top()
+				- _scroll->scrollTop()
+				- submenu->st().scrollPadding.top())
+			: 0;
+		const auto p = QPoint(
+			_inner.x() + (style::RightToLeft()
+				? padding.right()
+				: (_inner.width() - padding.left())),
+			_inner.y() + actionTop + offset);
 		_activeSubmenu = submenu;
 		_activeSubmenu->menu()->clearSelection();
 		_activeSubmenu->setAccessibleName(action->text());

@@ -1,4 +1,5 @@
 #include "settings/detailed_settings_button.h"
+#include "settings/settings_row_surface.h"
 
 #include "ui/painter.h"
 #include "ui/ui_utility.h"
@@ -111,12 +112,19 @@ void DetailedSettingsButton::onStateChanged(
 	update();
 }
 
+QImage DetailedSettingsButton::prepareRippleMask() const {
+	return Settings::RowSurface::RippleMask(size());
+}
+
 void DetailedSettingsButton::paintEvent(QPaintEvent *e) {
 	auto p = Painter(this);
 	const auto over = isOver() || isDown();
-	p.fillRect(
-		e->rect(),
-		over ? _style.button.textBgOver : _style.button.textBg);
+	if (!over || TriangleGramUiSettings::isModernUi()) {
+		p.fillRect(e->rect(), _style.button.textBg);
+	}
+	if (over) {
+		Settings::RowSurface::Paint(p, size(), _style.button.textBgOver->c);
+	}
 	paintRipple(p, 0, 0);
 
 	paintIcon(p);

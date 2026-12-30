@@ -136,6 +136,66 @@ template <typename T>
 	return PreparedServiceText{ { tr::lng_message_empty(tr::now) } };
 }
 
+[[nodiscard]] TextWithEntities PrepareGramAmount(int64 nanos) {
+	return tr::lng_action_gram_transfer_amount(
+		tr::now,
+		lt_count,
+		nanos / float64(Ui::kNanosInOne),
+		lt_amount,
+		tr::marked(Ui::FormatTonAmount(nanos).full),
+		tr::marked);
+}
+
+[[nodiscard]] PreparedServiceText PrepareGiftOnchainOfferText(
+		const MTPDmessageActionStarGiftOnchainOffer &action) {
+	auto result = PreparedServiceText();
+	const auto nanos = int64(action.vamount().v);
+	const auto &gift = action.vgift();
+	if (nanos <= 0 || gift.type() != mtpc_starGiftUnique) {
+		result.text = tr::lng_unsupported_message_title(tr::now, tr::marked);
+		return result;
+	}
+	const auto &data = gift.c_starGiftUnique();
+	const auto name = tr::bold(qs(data.vtitle())
+		+ u" #"_q
+		+ QString::number(data.vnum().v));
+	const auto cost = PrepareGramAmount(nanos);
+	if (action.is_buyer()) {
+		result.text = tr::lng_action_gift_offer_you(
+			tr::now,
+			lt_cost,
+			cost,
+			lt_name,
+			name,
+			tr::marked);
+	} else {
+		result.text = name;
+		result.text.append(u" — "_q).append(
+			tr::lng_action_gift_offer_incoming(
+				tr::now,
+				lt_amount,
+				cost,
+				tr::marked));
+	}
+	if (action.is_accepted()) {
+		result.text.append(QChar(' ')).append(
+			tr::lng_action_gift_offer_state_accepted(tr::now));
+	} else if (action.is_declined()) {
+		result.text.append(QChar(' ')).append(
+			tr::lng_action_gift_offer_state_rejected(tr::now));
+	} else if (action.is_cancelled()) {
+		result.text.append(u" · "_q).append(
+			tr::lng_credits_subscription_status_off_right(tr::now));
+	} else if (action.is_expired()) {
+		result.text.append(QChar(' ')).append(
+			tr::lng_action_gift_offer_state_expired(tr::now));
+	} else if (action.is_settled() || action.is_cancelling()) {
+		result.text.append(u" · "_q).append(
+			tr::lng_channel_earn_history_pending(tr::now));
+	}
+	return result;
+}
+
 [[nodiscard]] bool TonConnectRequestPending(
 		not_null<const HistoryServiceTonConnectRequest*> request) {
 	return !request->accepted
@@ -8042,6 +8102,35 @@ void HistoryItem::setServiceMessageByAction(const MTPmessageAction &action) {
 		return result;
 	};
 
+	auto prepareBotInvite = [this](const MTPDmessageActionBotInvite &action) {
+		auto result = PreparedServiceText();
+		if (!action.vinviter_id().v) {
+			result.text = tr::lng_unsupported_message_title(tr::now, tr::marked);
+			return result;
+		}
+		const auto inviter = _history->owner().user(action.vinviter_id().v);
+		const auto fromBot = _from->isBot();
+		const auto bot = fromBot ? _from : _history->peer;
+		result.links.push_back(inviter->createOpenLink());
+		if (!fromBot) {
+			result.links.push_back(fromLink());
+		}
+		result.text = tr::lng_action_invite_user(
+			tr::now,
+			lt_from,
+			tr::link(st::wrap_rtl(inviter->name()), 1),
+			lt_user,
+			fromBot
+				? tr::lng_from_you(tr::now, tr::marked)
+				: tr::link(st::wrap_rtl(_from->name()), 2),
+			lt_chat,
+			(bot->isBot() && !bot->name().isEmpty())
+				? tr::marked(st::wrap_rtl(bot->name()))
+				: tr::lng_status_bot(tr::now, tr::marked),
+			tr::marked);
+		return result;
+	};
+
 	auto prepareChangeCommunity = [this](const MTPDmessageActionChangeCommunity &action) {
 		auto result = PreparedServiceText();
 		const auto fromChatItself = (_from == _history->peer);
@@ -8182,6 +8271,8 @@ void HistoryItem::setServiceMessageByAction(const MTPmessageAction &action) {
 		prepareGramTransfer,
 		prepareTonConnectRequest,
 		prepareNoPaidMessagesTokenUsed,
+		PrepareGiftOnchainOfferText,
+		prepareBotInvite,
 		PrepareErrorText<MTPDmessageActionEmpty>));
 
 	processAction(action);
@@ -8882,13 +8973,7 @@ PreparedServiceText HistoryItem::prepareGramTransferText(
 	if (!transfer) {
 		return result;
 	}
-	auto amount = tr::lng_action_gram_transfer_amount(
-		tr::now,
-		lt_count,
-		transfer->amount / float64(Ui::kNanosInOne),
-		lt_amount,
-		tr::marked(Ui::FormatTonAmount(transfer->amount).full),
-		tr::marked);
+	auto amount = PrepareGramAmount(transfer->amount);
 	const auto usdPerGram = history()->session().appConfig().get<float64>(
 		u"ton_usd_rate"_q,
 		0.);

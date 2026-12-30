@@ -479,6 +479,15 @@ Widget::Widget(
 	) | rpl::on_next([=] {
 		listScrollUpdated();
 	}, lifetime());
+	_scroll->scrolls(
+	) | rpl::map([=] { return _scroll->scrollTop() > 0; }
+	) | rpl::distinct_until_changed(
+	) | rpl::on_next([=] {
+		if (TriangleGramUiSettings::isModernUi()) {
+			_searchControls->update(
+				0, _searchControls->height() - 1, _searchControls->width(), 1);
+		}
+	}, lifetime());
 
 	session().data().chatsListChanges(
 	) | rpl::filter([=](Data::Folder *folder) {
@@ -3403,6 +3412,8 @@ void Widget::searchTopics() {
 		MTP_flags(MTPmessages_GetForumTopics::Flag::f_q),
 		_openedForum->peer()->input(),
 		MTP_string(_topicSearchQuery),
+		MTPlong(),
+		MTPBool(),
 		MTP_int(_topicSearchOffsetDate),
 		MTP_int(_topicSearchOffsetId),
 		MTP_int(_topicSearchOffsetTopicId),
@@ -3917,9 +3928,6 @@ void Widget::listScrollUpdated() {
 	updateScrollUpVisibility();
 
 	_scrollToTop->update();
-	if (TriangleGramUiSettings::isModernUi()) {
-		_searchControls->update();
-	}
 }
 
 void Widget::updateCancelSearch() {

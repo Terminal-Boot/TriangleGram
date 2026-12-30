@@ -5,6 +5,7 @@
 #include "history/view/history_view_corner_buttons.h"
 #include "history/view/history_view_list_widget.h"
 #include "history/history_item_helpers.h"
+#include "trianglegram/ui/scroll_backdrop.h"
 #include "history/history_view_top_toast.h"
 #include "data/data_messages.h"
 #include "data/data_report.h"
@@ -314,6 +315,7 @@ private:
 		int limitAfter);
 
 	void onScroll();
+	void repaintScrollBackdrop();
 	void paintBackdropMessages(Painter &p, QRect clip);
 	void scrollToCurrentVoiceMessage(FullMsgId fromId, FullMsgId toId);
 	void closeCurrent();
@@ -617,6 +619,9 @@ private:
 	int _scrollTopDelta = 0;
 	int _composeControlsTop = 0;
 	crl::time _lastUserScrolled = 0;
+	TriangleGram::ScrollBackdrop _scrollBackdrop{ [this] {
+		repaintScrollBackdrop();
+	} };
 
 	bool _choosingAttach = false;
 	bool _justMarkingAsRead = false;

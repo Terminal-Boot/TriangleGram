@@ -695,10 +695,18 @@ void WhenAction::resolveMinWidth() {
 void WhenAction::paint(Painter &p) {
 	const auto loading = !isEnabled() && _content.participants.empty();
 	const auto selected = isSelected();
-	if (selected && _st.itemBgOver->c.alpha() < 255) {
+	const auto modern = TriangleGramUiSettings::isModernUi();
+	if (modern) {
+		Menu::PaintItemSurface(p, _st, rect(), selected);
+		if (isEnabled()) {
+			paintRipple(p, 0, 0);
+		}
+	} else {
+		if (selected && _st.itemBgOver->c.alpha() < 255) {
+			p.fillRect(0, 0, width(), _height, _st.itemBg);
+		}
 		p.fillRect(0, 0, width(), _height, _st.itemBg);
 	}
-	p.fillRect(0, 0, width(), _height, _st.itemBg);
 	const auto &icon = (_content.type == WhoReadType::Edited)
 		? (selected ? st::whenEditedOver : st::whenEdited)
 		: (_content.type == WhoReadType::Original)
@@ -709,7 +717,9 @@ void WhenAction::paint(Painter &p) {
 		? st::whoReadChecksOver
 		: st::whoReadChecks;
 	icon.paint(p, st::whenReadIconPosition, width());
-	p.setPen(loading ? _st.itemFgDisabled : _st.itemFg);
+	p.setPen(loading
+		? _st.itemFgDisabled
+		: (modern && selected) ? _st.itemFgOver : _st.itemFg);
 	_text.drawLeftElided(
 		p,
 		st::whenReadPadding.left(),
@@ -719,12 +729,15 @@ void WhenAction::paint(Painter &p) {
 	if (!_show.isEmpty()) {
 		auto hq = PainterHighQualityEnabler(p);
 		p.setPen(Qt::NoPen);
-		p.setBrush(_st.itemBgOver);
+		const auto inverted = modern && selected;
+		p.setBrush(inverted ? _st.itemBg : _st.itemBgOver);
 		const auto radius = _showRect.height() / 2.;
 		p.drawRoundedRect(_showRect, radius, radius);
-		paintRipple(p, 0, 0);
+		if (!modern) {
+			paintRipple(p, 0, 0);
+		}
 		const auto inner = _showRect.marginsRemoved(st::whenReadShowPadding);
-		p.setPen(_st.itemFgOver);
+		p.setPen(inverted ? _st.itemFg : _st.itemFgOver);
 		_show.drawLeftElided(
 			p,
 			inner.x(),
@@ -804,12 +817,18 @@ not_null<QAction*> WhenAction::action() const {
 
 QPoint WhenAction::prepareRippleStartPosition() const {
 	const auto result = mapFromGlobal(QCursor::pos());
-	return _showRect.contains(result)
+	const auto inTarget = TriangleGramUiSettings::isModernUi()
+		? (isEnabled() && rect().contains(result))
+		: _showRect.contains(result);
+	return inTarget
 		? result
 		: Ui::RippleButton::DisabledRippleStartPosition();
 }
 
 QImage WhenAction::prepareRippleMask() const {
+	if (TriangleGramUiSettings::isModernUi()) {
+		return Menu::ItemRippleMask(size());
+	}
 	return Ui::RippleAnimation::MaskByDrawer(size(), false, [&](QPainter &p) {
 		const auto radius = _showRect.height() / 2.;
 		p.drawRoundedRect(_showRect, radius, radius);

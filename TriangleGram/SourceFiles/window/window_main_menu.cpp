@@ -83,6 +83,9 @@
 #include <QtGui/QScreen>
 
 #include "trianglegram/trianglegram_ui_settings.h"
+#include "trianglegram/ui/modern_ui.h"
+#include "ui/style/style_core_direction.h"
+#include "ui/style/style_core_scale.h"
 
 #include <QtGui/QGuiApplication>
 #include <QtGui/QClipboard>
@@ -100,6 +103,13 @@ namespace Window {
 namespace {
 
 constexpr auto kPlayStatusLimit = 12;
+
+[[nodiscard]] style::margins DividerMargins(int skip = 0) {
+	const auto inset = TriangleGramUiSettings::isModernUi()
+		? st::mainMenuButton.iconLeft
+		: 0;
+	return { inset, skip, inset, skip };
+}
 
 [[nodiscard]] bool CanCheckSpecialEvent() {
 	static const auto result = [] {
@@ -148,7 +158,6 @@ private:
 	bool _toggled = false;
 
 	QString _unreadBadge;
-	bool _unreadBadgeStale = false;
 
 };
 
@@ -171,7 +180,6 @@ MainMenu::ToggleAccountsButton::ToggleAccountsButton(
 	rpl::single(rpl::empty) | rpl::then(
 		Core::App().unreadBadgeChanges()
 	) | rpl::on_next([=] {
-		_unreadBadgeStale = true;
 		if (!_toggled) {
 			validateUnreadBadge();
 			update();
@@ -201,15 +209,31 @@ MainMenu::ToggleAccountsButton::ToggleAccountsButton(
 void MainMenu::ToggleAccountsButton::paintEvent(QPaintEvent *e) {
 	auto p = Painter(this);
 
+	const auto modern = TriangleGramUiSettings::isModernUi();
+	const auto center = style::rtlpoint(
+		width() - st::mainMenuTogglePosition.x(),
+		height() - st::mainMenuTogglePosition.y(),
+		width());
 	const auto path = Ui::ToggleUpDownArrowPath(
-		0. + width() - st::mainMenuTogglePosition.x(),
-		0. + height() - st::mainMenuTogglePosition.y(),
+		center.x(),
+		center.y(),
 		st::mainMenuToggleSize,
 		st::mainMenuToggleFourStrokes,
 		_toggledAnimation.value(_toggled ? 1. : 0.));
 
 	auto hq = PainterHighQualityEnabler(p);
-	p.fillPath(path, st::windowSubTextFg);
+	if (modern) {
+		const auto highlighted = isOver() || isDown();
+		auto fill = st::windowBgActive->c;
+		fill.setAlpha(highlighted ? 48 : (_toggled ? 36 : 20));
+		p.setPen(Qt::NoPen);
+		p.setBrush(fill);
+		const auto radius = style::ConvertScale(12);
+		p.drawEllipse(center, radius, radius);
+	}
+	p.fillPath(path, (modern && (_toggled || isOver()))
+		? st::windowActiveTextFg
+		: st::windowSubTextFg);
 
 	paintUnreadBadge(p);
 }
@@ -219,7 +243,6 @@ void MainMenu::ToggleAccountsButton::paintUnreadBadge(Painter &p) {
 	if (!progress) {
 		return;
 	}
-	validateUnreadBadge();
 	if (_unreadBadge.isEmpty()) {
 		return;
 	}
@@ -232,16 +255,18 @@ void MainMenu::ToggleAccountsButton::paintUnreadBadge(Painter &p) {
 		- st::mainMenuTogglePosition.y()
 		- st::mainMenuBadgeSize / 2;
 	p.setOpacity(progress);
-	Ui::PaintUnreadBadge(p, _unreadBadge, right, top, st);
+	if (style::RightToLeft()) {
+		st.align = style::al_left;
+	}
+	Ui::PaintUnreadBadge(
+		p, _unreadBadge, style::RightToLeft() ? width() - right : right, top, st);
 }
 
 void MainMenu::ToggleAccountsButton::validateUnreadBadge() {
 	const auto base = st::mainMenuTogglePosition.x()
-		+ 2 * st::mainMenuToggleSize;
+		+ (TriangleGramUiSettings::isModernUi() ? 3 : 2) * st::mainMenuToggleSize;
 	if (_toggled) {
 		_rightSkip = base;
-		return;
-	} else if (!_unreadBadgeStale) {
 		return;
 	}
 	_unreadBadge = computeUnreadBadge();
@@ -292,6 +317,10 @@ void MainMenu::ResetScaleButton::paintEvent(QPaintEvent *e) {
 	p.setPen(Qt::NoPen);
 	p.setBrush(st::mainMenuCloudBg);
 	p.drawRoundedRect(left, top, innerWidth, innerHeight, radius, radius);
+	if (TriangleGramUiSettings::isModernUi()) {
+		TriangleGram::ModernUi::PaintGlassChrome(
+			p, QRect(left, top, innerWidth, innerHeight), radius, st::mainMenuCloudBg->c);
+	}
 
 	st::settingsIconInterfaceScale.paint(
 		p,
@@ -348,7 +377,7 @@ MainMenu::MainMenu(
 	object_ptr<Ui::VerticalLayout>(_inner.get()))))
 , _shadow(_inner->add(object_ptr<Ui::SlideWrap<Ui::PlainShadow>>(
 	_inner.get(),
-	object_ptr<Ui::PlainShadow>(_inner.get()))))
+	object_ptr<Ui::PlainShadow>(_inner.get())), DividerMargins()))
 , _menu(_inner->add(
 	object_ptr<Ui::VerticalLayout>(_inner.get()),
 	{ 0, st::mainMenuSkip, 0, 0 }))
@@ -369,7 +398,12 @@ MainMenu::MainMenu(
 	widthValue(
 	) | rpl::on_next([=](int width) {
 		const auto line = st::lineWidth;
-		shadow->setGeometry(0, st::mainMenuCoverHeight - line, width, line);
+		const auto inset = DividerMargins().left();
+		shadow->setGeometry(
+			inset,
+			st::mainMenuCoverHeight - line,
+			std::max(0, width - 2 * inset),
+			line);
 	}, shadow->lifetime());
 
 	_nightThemeSwitch.setCallback([this] {
@@ -464,8 +498,10 @@ MainMenu::MainMenu(
 			snowRaw->paintRequest(
 			) | rpl::on_next([=](const QRect &r) {
 				auto p = Painter(snowRaw);
-				p.fillRect(r, st::mainMenuBg);
-				drawName(p);
+				if (!TriangleGramUiSettings::isModernUi()) {
+					p.fillRect(r, st::mainMenuBg);
+					drawName(p);
+				}
 				snow->paint(p, snowRaw->rect());
 			}, snowRaw->lifetime());
 			widthValue(
@@ -515,7 +551,7 @@ void MainMenu::moveBadge() {
 		- reserved;
 	const auto nameLeft = st::mainMenuCoverNameLeft;
 	const auto nameEnd = nameLeft
-		+ std::min(_name.maxWidth(), available);
+		+ std::clamp(available, 0, _name.maxWidth());
 	if (_badge->widget()) {
 		_badge->move(
 			nameEnd + nameGap,
@@ -571,7 +607,7 @@ void MainMenu::setupArchive() {
 		{ &st::menuIconArchiveOpen });
 	inner->add(
 		object_ptr<Ui::PlainShadow>(inner),
-		{ 0, st::mainMenuSkip, 0, st::mainMenuSkip });
+		DividerMargins(st::mainMenuSkip));
 	button->setAcceptBoth(true);
 	button->clicks(
 	) | rpl::on_next([=](Qt::MouseButton which) {
@@ -730,7 +766,7 @@ void MainMenu::setupMenu() {
 		if (settings.showMyProfileInDrawer() || settings.showBotsInDrawer())
 		_menu->add(
 			object_ptr<Ui::PlainShadow>(_menu),
-			{ 0, st::mainMenuSkip, 0, st::mainMenuSkip });
+			DividerMargins(st::mainMenuSkip));
 
 		if (settings.showNewGroupInDrawer())
 		AddMyChannelsBox(addAction(
@@ -1117,7 +1153,16 @@ void MainMenu::paintEvent(QPaintEvent *e) {
 			c1.setAlpha(0);
 			glow.setColorAt(0., c0);
 			glow.setColorAt(1., c1);
-			p.fillRect(cover.intersected(clip), glow);
+			const auto dx = style::ConvertScale(10);
+			const auto dy = style::ConvertScale(7);
+			const auto card = cover.adjusted(dx, dy, -dx, -dy);
+			const auto radius = style::ConvertScale(16);
+			auto hq = PainterHighQualityEnabler(p);
+			p.setPen(Qt::NoPen);
+			p.setBrush(glow);
+			p.drawRoundedRect(card, radius, radius);
+			TriangleGram::ModernUi::PaintGlassChrome(
+				p, card, radius, st::mainMenuBg->c);
 		}
 		p.fillRect(
 			width() - 1,
@@ -1165,7 +1210,7 @@ void MainMenu::drawName(Painter &p) {
 		p,
 		st::mainMenuCoverNameLeft,
 		st::mainMenuCoverNameTop,
-		widthText - reserved,
+		std::max(0, widthText - reserved),
 		width());
 }
 

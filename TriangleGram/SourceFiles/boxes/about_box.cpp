@@ -8,6 +8,7 @@
 #include "core/update_channel.h"
 #include "core/update_checker.h"
 #include "core/version.h"
+#include "trianglegram/core_version.h"
 #include "lang/lang_keys.h"
 #include "ui/boxes/confirm_box.h"
 #include "ui/painter.h"
@@ -81,6 +82,7 @@ void AboutBox(not_null<Ui::GenericBox*> box, Window::SessionController* controll
 		Ui::AddSkip(layout, st::aboutSkip);
 	};
 
+	addText(rpl::single(TextWithEntities{ TriangleGram::CoreVersionText() }));
 	addText(Text());
 
 	box->addButton(tr::lng_close(), [=] { box->closeBox(); });

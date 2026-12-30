@@ -1663,6 +1663,8 @@ void SetDirectedAmount(
 				result.kind = TransferItem::Kind::Onramp;
 				result.provider = provider;
 			}
+		}, [](const MTPDwalletTransactionPeerOnchainGift &) {
+		}, [](const MTPDwalletTransactionPeerStaking &) {
 		}, [](const MTPDwalletTransactionPeerUnsupported &) {
 		});
 		if (const auto nft = data.vnft()) {

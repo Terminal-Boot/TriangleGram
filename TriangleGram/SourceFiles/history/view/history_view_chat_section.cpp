@@ -4709,6 +4709,13 @@ bool ChatWidget::isChoosingTheme() const {
 	return _chooseTheme && _chooseTheme->shouldBeShown();
 }
 
+void ChatWidget::repaintScrollBackdrop() {
+	if (TriangleGramUiSettings::isFrostedChatBars()) {
+		_topBar->update();
+		_composeControls->updateBackdrop();
+	}
+}
+
 void ChatWidget::onScroll() {
 	if (_skipScrollEvent) {
 		return;
@@ -4747,8 +4754,7 @@ void ChatWidget::updateInnerVisibleArea() {
 	const auto scrollTop = _scroll->scrollTop();
 	_inner->setVisibleTopBottom(scrollTop, scrollTop + _scroll->height());
 	if (TriangleGramUiSettings::isFrostedChatBars()) {
-		_topBar->update();
-		_composeControls->updateBackdrop();
+		_scrollBackdrop.request();
 	}
 	updatePinnedVisibility();
 	_topControls->updatePinnedViewer();

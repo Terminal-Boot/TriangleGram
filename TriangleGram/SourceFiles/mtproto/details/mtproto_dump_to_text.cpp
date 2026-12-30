@@ -8,6 +8,7 @@
 namespace MTP::details {
 
 bool DumpToTextCore(DumpToTextBuffer &to, const mtpPrime *&from, const mtpPrime *end, mtpTypeId cons, uint32 level, mtpPrime vcons) {
+	const auto hidden = base::take(to.hideLeaf);
 	switch (mtpTypeId(cons)) {
 	case mtpc_int: {
 		MTPint value;
@@ -52,6 +53,10 @@ bool DumpToTextCore(DumpToTextBuffer &to, const mtpPrime *&from, const mtpPrime 
 	case mtpc_string: {
 		MTPstring value;
 		if (value.read(from, end, cons)) {
+			if (hidden) {
+				to.add("[HIDDEN]");
+				return true;
+			}
 			auto strUtf8 = value.v;
 			auto str = QString::fromUtf8(strUtf8);
 			if (str.toUtf8() == strUtf8) {

@@ -107,7 +107,8 @@ private:
 		const MTPVector<MTPUser> &users,
 		const MTPVector<MTPChat> &chats,
 		const MTPVector<MTPMessage> &msgs,
-		const MTPVector<MTPUpdate> &other);
+		const MTPVector<MTPUpdate> &other,
+		const MTPVector<MTPForumTopic> *topics);
 	void stateDone(const MTPupdates_State &state);
 	void setState(int32 pts, int32 date, int32 qts, int32 seq);
 	void channelDifferenceDone(
@@ -117,7 +118,9 @@ private:
 		not_null<ChannelData*> channel,
 		const MTP::Error &error);
 	void failDifferenceStartTimerFor(ChannelData *channel);
-	void feedChannelDifference(const MTPDupdates_channelDifference &data);
+	void feedChannelDifference(
+		not_null<ChannelData*> channel,
+		const MTPDupdates_channelDifference &data);
 
 	void mtpUpdateReceived(const MTPUpdates &updates);
 	void mtpNewSessionCreated();

@@ -201,7 +201,8 @@ DocumentData *Document::readFromStreamHelper(
 				MTP_int(height),
 				MTPint(),
 				MTPdouble(),
-				MTPstring()));
+				MTPstring(),
+				MTPVideoMessageDisplayMetadata()));
 		} else {
 			attributes.push_back(MTP_documentAttributeImageSize(
 				MTP_int(width),

@@ -1,4 +1,5 @@
 #include "trianglegram/ui/bitmap_cache.h"
+#include "trianglegram/ui/scroll_backdrop.h"
 #include "ui/rows_scroll_cache.h"
 
 #include <rpl/rpl.h>
@@ -95,6 +96,42 @@ void TestBitmaps() {
 	Check(!cache.get(-1000001).isNull(), "new media viewer handle");
 }
 
+void TestScrollBackdrop() {
+	auto top = 0;
+	auto seen = -1;
+	auto count = 0;
+	auto loop = QEventLoop();
+	auto updates = TriangleGram::ScrollBackdrop([&] {
+		seen = top;
+		if (++count == 2) {
+			loop.quit();
+		}
+	});
+	updates.request();
+	Check(seen == 0 && count == 1, "first backdrop is immediate");
+	for (auto i = 1; i <= 120; ++i) {
+		top = i;
+		updates.request();
+	}
+	Check(count == 1, "burst coalesced");
+	auto other = 0;
+	{
+		auto second = TriangleGram::ScrollBackdrop([&] { ++other; });
+		second.request();
+		second.request();
+		Check(other == 1, "independent chat refresh");
+	}
+	QTimer::singleShot(1000, &loop, &QEventLoop::quit);
+	loop.exec();
+	Check(seen == 120 && count == 2, "latest scroll position painted");
+	auto settle = QEventLoop();
+	QTimer::singleShot(80, &settle, &QEventLoop::quit);
+	settle.exec();
+	Check(count == 2 && other == 1, "no idle or destroyed chat updates");
+	updates.request();
+	Check(count == 3, "new scroll after idle");
+}
+
 void TestRows() {
 	auto stopped = false;
 	auto rows = Ui::RowsScrollCache([&] { stopped = true; });
@@ -132,5 +169,6 @@ int main(int argc, char **argv) {
 	TestConsumers();
 	TestBitmaps();
 	TestRows();
-	std::puts("Consumers, bitmaps and scroll cache passed.");
+	TestScrollBackdrop();
+	std::puts("Consumers, bitmaps, scroll cache and backdrops passed.");
 }

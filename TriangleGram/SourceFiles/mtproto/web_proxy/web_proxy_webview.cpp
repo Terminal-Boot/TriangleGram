@@ -3,7 +3,6 @@
 #include "base/bytes.h"
 #include "base/debug_log.h"
 #include "base/invoke_queued.h"
-#include "config.h"
 #include "mtproto/web_proxy/web_proxy_frame.h"
 #include "webview/webview_embed.h"
 

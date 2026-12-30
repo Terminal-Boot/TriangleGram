@@ -29,6 +29,7 @@
 #include "ui/widgets/labels.h"
 #include "ui/widgets/shadow.h"
 #include "ui/cached_round_corners.h"
+#include "settings/settings_row_surface.h"
 #include "ui/painter.h"
 #include "ui/ui_utility.h"
 #include "ui/rect.h"
@@ -1436,7 +1437,10 @@ void StickersBox::Inner::paintRow(
 
 	if (_megagroupSet) {
 		if (index >= 0 && index == IndexOf(_selected)) {
-			p.fillRect(0, 0, width(), _rowHeight, _st.button.textBgOver);
+			::Settings::RowSurface::Paint(
+				p,
+				QSize(width(), _rowHeight),
+				_st.button.textBgOver->c);
 			if (row->ripple) {
 				row->ripple->paint(p, 0, 0, width());
 			}
@@ -1888,7 +1892,7 @@ void StickersBox::Inner::setPressed(SelectedRow pressed) {
 		repaintRow(pressedIndex);
 		const auto row = _rows[pressedIndex].get();
 		if (!row->ripple) {
-			auto rippleMask = Ui::RippleAnimation::RectMask(
+			auto rippleMask = ::Settings::RowSurface::RippleMask(
 				QSize(width(), _rowHeight));
 			row->ripple = std::make_unique<Ui::RippleAnimation>(
 				st::defaultRippleAnimation,

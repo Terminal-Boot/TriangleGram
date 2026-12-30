@@ -78,8 +78,7 @@ public:
 		const QString &ip,
 		int port,
 		const bytes::vector &protocolSecret,
-		int16 protocolDcId,
-		bool protocolForFiles) = 0;
+		int16 protocolDcId) = 0;
 	virtual void timedOut() {
 	}
 	[[nodiscard]] virtual bool isConnected() const = 0;
@@ -105,6 +104,13 @@ public:
 	using BuffersQueue = std::deque<mtpBuffer>;
 	[[nodiscard]] BuffersQueue &received() {
 		return _receivedQueue;
+	}
+
+	void setCheckForKeyCreation(bool enabled) {
+		_checkForKeyCreation = enabled;
+	}
+	[[nodiscard]] std::optional<MTPResPQ> takeCheckAnswer() {
+		return base::take(_checkAnswer);
 	}
 
 	template <typename Request>
@@ -133,6 +139,7 @@ Q_SIGNALS:
 	void receivedSome();
 
 	void error(qint32 errorCodebool);
+	void floodReceived();
 
 	void connected();
 	void disconnected();
@@ -142,6 +149,8 @@ Q_SIGNALS:
 protected:
 	BuffersQueue _receivedQueue;
 	int _pingTime = 0;
+	bool _checkForKeyCreation = false;
+	std::optional<MTPResPQ> _checkAnswer;
 	ProxyData _proxy;
 
 	QString _debugId;

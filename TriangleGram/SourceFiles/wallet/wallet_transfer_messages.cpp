@@ -99,7 +99,8 @@ FullMsgId TransferMessages::create(const SendArgs &args, uint64 randomId) {
 			MTP_long(args.amountNano),
 			MTP_string(address),
 			MTP_string(QString()),
-			commentText.isEmpty() ? MTPstring() : MTP_string(commentText)),
+			commentText.isEmpty() ? MTPstring() : MTP_string(commentText),
+			MTPstring()),
 		MTPMessageReactions(),
 		MTPint());
 	const auto item = history->makeMessage(

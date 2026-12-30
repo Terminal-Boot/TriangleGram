@@ -30,6 +30,7 @@
 #include "ui/widgets/scroll_area.h"
 #include "ui/wrap/slide_wrap.h"
 #include "ui/wrap/vertical_layout.h"
+#include "settings/settings_row_surface.h"
 #include "ui/painter.h"
 #include "ui/screen_reader_mode.h"
 #include "ui/ui_utility.h"
@@ -481,7 +482,7 @@ void Rows::ensureRippleBySelection(not_null<Row*> row, Selection selected) {
 	const auto menuArea = menuToggleArea(row);
 	auto mask = menu
 		? Ui::RippleAnimation::EllipseMask(menuArea.size())
-		: Ui::RippleAnimation::RectMask({ width(), row->height });
+		: ::Settings::RowSurface::RippleMask({ width(), row->height });
 	ripple = std::make_unique<Ui::RippleAnimation>(
 		st::defaultRippleAnimation,
 		std::move(mask),
@@ -985,7 +986,10 @@ void Rows::paintEvent(QPaintEvent *e) {
 
 		const auto selected = (selectedIndex == i);
 		if (selected && !row.removed) {
-			p.fillRect(0, 0, width(), row.height, st::windowBgOver);
+			::Settings::RowSurface::Paint(
+				p,
+				QSize(width(), row.height),
+				st::windowBgOver->c);
 		}
 
 		if (row.ripple) {

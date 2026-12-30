@@ -8,6 +8,7 @@
 #include "ui/painter.h"
 #include "ui/ui_utility.h"
 
+#include <QtGui/QLinearGradient>
 #include <QtGui/QPainterPath>
 
 namespace Ui {
@@ -26,9 +27,14 @@ void PaintDropdownSurface(QPainter &p, const QRect &inner, const RoundRect &bg) 
 	const auto dark = (bg.color()->c.lightness() < 128);
 	p.save();
 	auto hq = PainterHighQualityEnabler(p);
-	p.setPen(QPen(dark ? QColor(255, 255, 255, 35) : QColor(15, 23, 42, 22), 1.));
+	const auto frame = QRectF(inner).adjusted(.5, .5, -.5, -.5);
+	auto rim = QLinearGradient(frame.topLeft(), frame.bottomRight());
+	rim.setColorAt(0., QColor(255, 255, 255, dark ? 92 : 230));
+	rim.setColorAt(.5, dark ? QColor(255, 255, 255, 16) : QColor(15, 23, 42, 18));
+	rim.setColorAt(1., QColor(255, 255, 255, dark ? 68 : 180));
+	p.setPen(QPen(rim, 1.));
 	p.setBrush(bg.color());
-	p.drawRoundedRect(QRectF(inner).adjusted(.5, .5, -.5, -.5), radius, radius);
+	p.drawRoundedRect(frame, radius, radius);
 	p.restore();
 }
 
@@ -108,10 +114,14 @@ void InnerDropdown::resizeToContent() {
 void InnerDropdown::resizeEvent(QResizeEvent *e) {
 	_scroll->setGeometry(
 		rect().marginsRemoved(_st.padding).marginsRemoved(_st.scrollMargin));
-	if (TriangleGramUiSettings::isModernUi()) {
-		const auto inner = rect().marginsRemoved(_st.padding).translated(-_scroll->pos());
+	const auto inner = rect().marginsRemoved(_st.padding);
+	if (TriangleGramUiSettings::isModernUi()
+		&& inner.width() > 2
+		&& inner.height() > 2) {
+		const auto content = inner.adjusted(1, 1, -1, -1).translated(-_scroll->pos());
+		const auto radius = DropdownRadius() - 1;
 		auto clip = QPainterPath();
-		clip.addRoundedRect(QRectF(inner), DropdownRadius(), DropdownRadius());
+		clip.addRoundedRect(QRectF(content), radius, radius);
 		_scroll->setMask(QRegion(clip.toFillPolygon().toPolygon()));
 	} else {
 		_scroll->clearMask();

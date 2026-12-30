@@ -30,6 +30,7 @@
 #include <QtGui/QFontMetrics>
 #include <QtGui/QGuiApplication>
 #include <QtGui/QLinearGradient>
+#include <QtGui/QPaintEvent>
 #include <QtGui/QPainter>
 #include <QtGui/QPainterPath>
 #include <QtGui/QRadialGradient>
@@ -284,23 +285,31 @@ public:
 			if (_ripples.empty()) {
 				_rippleTimer->stop();
 			}
-			if (isVisible()) {
-				update();
-			}
+			updateRipples(now);
 		});
 		show();
 		raise();
 	}
 
 	void setFrame(QJsonArray ops) {
-		_ops = std::move(ops);
 		syncBounds();
+		if (_ops == ops && std::none_of(
+				ops.constBegin(),
+				ops.constEnd(),
+				[](const QJsonValue &value) {
+					return value.toObject().value(u"op"_q).toString() == u"bitmap"_q;
+				})) {
+			return;
+		}
+		_ops = std::move(ops);
 		update();
 	}
 
 	void clearOps() {
-		_ops = QJsonArray();
-		update();
+		if (!_ops.isEmpty()) {
+			_ops = QJsonArray();
+			update();
+		}
 	}
 
 	[[nodiscard]] bool hasRipples() const {
@@ -338,7 +347,7 @@ public:
 			_rippleTimer->start();
 		}
 		raise();
-		update();
+		updateRipples(_ripples.back().startedMs);
 	}
 
 protected:
@@ -349,6 +358,9 @@ protected:
 					setGeometry(p->rect());
 					OverlayWidth.store(p->width());
 					OverlayHeight.store(p->height());
+					if (!_ripples.empty()) {
+						updateRipples(crl::now());
+					}
 				}
 			} else if (event->type() == QEvent::ChildAdded) {
 				crl::on_main(this, [this] {
@@ -360,7 +372,7 @@ protected:
 	}
 
 	void paintEvent(QPaintEvent *e) override {
-		if (_ops.isEmpty() && _ripples.empty()) {
+		if (_ops.isEmpty() && !_rippleArea.intersects(e->rect())) {
 			return;
 		}
 		QPainter p(this);
@@ -369,8 +381,11 @@ protected:
 		if (!_ops.isEmpty()) {
 			PaintOps(p, _ops);
 		}
-		if (!_ripples.empty()) {
-			paintRipples(p);
+		_rippleTransformed = !p.worldTransform().isIdentity();
+		p.setPen(Qt::NoPen);
+		for (const auto &ring : _rippleRings) {
+			p.setBrush(ring);
+			p.drawEllipse(ring.center(), ring.radius(), ring.radius());
 		}
 	}
 
@@ -386,8 +401,26 @@ private:
 		OverlayDark.store(Window::Theme::IsNightMode());
 	}
 
-	void paintRipples(QPainter &p) {
-		const auto now = crl::now();
+	void addRing(const QRadialGradient &ring, double innerStop) {
+		const auto outer = ring.radius();
+		const auto square = [&](double r) {
+			return QRectF(
+				ring.center() - QPointF(r, r),
+				QSizeF(2. * r, 2. * r)).toAlignedRect();
+		};
+		auto area = QRegion(square(outer + 2.).intersected(rect()));
+		const auto halfSide = 0.70 * innerStop * outer - 2.;
+		if (halfSide > 0.) {
+			area -= square(halfSide);
+		}
+		_rippleArea += area;
+		_rippleRings.push_back(ring);
+	}
+
+	void updateRipples(qint64 now) {
+		const auto previous = _rippleArea;
+		_rippleArea = QRegion();
+		_rippleRings.clear();
 		const auto diag = std::hypot(double(width()), double(height()));
 		const auto dark = Window::Theme::IsNightMode();
 		const auto baseAccent = st::windowBgActive->c;
@@ -419,6 +452,9 @@ private:
 			const auto mainAlpha = int(std::clamp((dark ? 68. : 54.) * strength * fade, 0., 145.));
 			const auto rimAlpha = int(std::clamp((dark ? 112. : 84.) * strength * fade, 0., 185.));
 
+			if (mainAlpha == 0 && rimAlpha == 0) {
+				continue;
+			}
 			QRadialGradient grad(it->origin, outerR);
 			grad.setColorAt(0., Qt::transparent);
 			grad.setColorAt(innerPos, Qt::transparent);
@@ -428,12 +464,10 @@ private:
 			grad.setColorAt(rimPos, rim);
 			grad.setColorAt(1., Qt::transparent);
 
-			p.save();
-			p.setPen(Qt::NoPen);
-			p.setBrush(grad);
-			p.drawEllipse(it->origin, outerR, outerR);
+			addRing(grad, innerPos);
 
-			if (radius > 42.) {
+			const auto echoAlpha = int(mainAlpha * 0.45);
+			if (radius > 42. && echoAlpha > 0) {
 				const auto echoR = radius * 0.72;
 				const auto echoBand = band * 0.5;
 				const auto echoOuter = echoR + echoBand * 0.5;
@@ -442,18 +476,26 @@ private:
 				QRadialGradient echoGrad(it->origin, echoOuter);
 				echoGrad.setColorAt(0., Qt::transparent);
 				echoGrad.setColorAt(echoIn, Qt::transparent);
-				tint.setAlpha(int(mainAlpha * 0.45));
+				tint.setAlpha(echoAlpha);
 				echoGrad.setColorAt(echoPeak, tint);
 				echoGrad.setColorAt(1., Qt::transparent);
-				p.setBrush(echoGrad);
-				p.drawEllipse(it->origin, echoOuter, echoOuter);
+				addRing(echoGrad, echoIn);
 			}
-			p.restore();
+		}
+		if (isVisible()) {
+			if (!_ops.isEmpty() && _rippleTransformed) {
+				update();
+			} else if (!previous.isEmpty() || !_rippleArea.isEmpty()) {
+				update(previous + _rippleArea);
+			}
 		}
 	}
 
 	QJsonArray _ops;
 	std::vector<RippleWave> _ripples;
+	std::vector<QRadialGradient> _rippleRings;
+	QRegion _rippleArea;
+	bool _rippleTransformed = false;
 	QTimer *_rippleTimer = nullptr;
 
 };

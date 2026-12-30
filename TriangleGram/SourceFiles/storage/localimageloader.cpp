@@ -960,7 +960,8 @@ void FileLoadTask::process(ProcessArgs &&args) {
 				MTP_int(coverHeight),
 				MTPint(),
 				MTPdouble(),
-				MTPstring()));
+				MTPstring(),
+				MTPVideoMessageDisplayMetadata()));
 
 			if (args.generateGoodThumbnail) {
 				goodThumbnail = video->thumbnail;
@@ -1077,7 +1078,8 @@ void FileLoadTask::process(ProcessArgs &&args) {
 					MTP_int(coverHeight),
 					MTPint(),
 					MTP_double(startTs / 1000.),
-					MTPstring()));
+					MTPstring(),
+					MTPVideoMessageDisplayMetadata()));
 			}
 
 			if (args.generateGoodThumbnail) {

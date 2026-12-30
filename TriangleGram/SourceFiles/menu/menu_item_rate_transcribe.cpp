@@ -8,6 +8,7 @@
 #include "ui/vertical_list.h"
 #include "ui/widgets/buttons.h"
 #include "ui/widgets/labels.h"
+#include "ui/widgets/menu/menu_item_surface.h"
 #include "ui/widgets/popup_menu.h"
 #include "ui/wrap/vertical_layout.h"
 #include "styles/style_chat_helpers.h"
@@ -34,6 +35,13 @@ RateTranscribe::RateTranscribe(
 	setAcceptBoth(true);
 
 	enableMouseSelecting();
+
+	paintRequest() | rpl::on_next([=, menu = popupMenu->menu()] {
+		if (TriangleGramUiSettings::isModernUi()) {
+			auto p = QPainter(this);
+			Ui::Menu::PaintItemSurface(p, menu->st(), rect(), isSelected());
+		}
+	}, lifetime());
 
 	const auto content = Ui::CreateChild<Ui::VerticalLayout>(this);
 

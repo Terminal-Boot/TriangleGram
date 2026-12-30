@@ -15,6 +15,12 @@ public:
 		QThread *thread,
 		const ProxyData &proxy);
 
+	TcpConnection(
+		not_null<Instance*> instance,
+		QThread *thread,
+		const ProxyData &proxy,
+		std::unique_ptr<AbstractSocket> socket);
+
 	ConnectionPointer clone(const ProxyData &proxy) override;
 
 	crl::time pingTime() const override;
@@ -25,8 +31,7 @@ public:
 		const QString &address,
 		int port,
 		const bytes::vector &protocolSecret,
-		int16 protocolDcId,
-		bool protocolForFiles) override;
+		int16 protocolDcId) override;
 	void timedOut() override;
 	bool isConnected() const override;
 

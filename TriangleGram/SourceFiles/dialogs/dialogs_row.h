@@ -56,6 +56,10 @@ public:
 		QImage mask,
 		Fn<void()> updateCallback);
 
+	[[nodiscard]] bool hasRipple() const {
+		return _ripple != nullptr;
+	}
+
 	void paintRipple(
 		QPainter &p,
 		int x,

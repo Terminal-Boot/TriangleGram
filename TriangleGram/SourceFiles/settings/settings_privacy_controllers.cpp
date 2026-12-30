@@ -179,6 +179,7 @@ AdminLog::OwnedItem GenerateForwardedItem(
 		MTPMessageReplyHeader(),
 		MTP_int(base::unixtime::now()),
 		MTP_string(text),
+		MTPVector<MTPTranscriptionTimestamp>(),
 		MTPMessageMedia(),
 		MTPReplyMarkup(),
 		MTPVector<MTPMessageEntity>(),

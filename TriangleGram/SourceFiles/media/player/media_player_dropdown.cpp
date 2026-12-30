@@ -7,6 +7,7 @@
 #include "ui/cached_round_corners.h"
 #include "ui/widgets/menu/menu.h"
 #include "ui/widgets/menu/menu_action.h"
+#include "ui/widgets/menu/menu_item_surface.h"
 #include "ui/widgets/continuous_sliders.h"
 #include "ui/widgets/dropdown_menu.h"
 #include "ui/widgets/shadow.h"
@@ -115,14 +116,15 @@ SpeedSliderItem::SpeedSliderItem(
 	}, lifetime());
 
 	paintRequest(
-	) | rpl::on_next([=](const QRect &clip) {
+	) | rpl::on_next([=] {
 		auto p = Painter(this);
-
-		p.fillRect(clip, _st.dropdown.menu.itemBg);
+		const auto &menu = _st.dropdown.menu;
+		const auto over = TriangleGramUiSettings::isModernUi() && isOver();
+		Ui::Menu::PaintItemSurface(p, menu, rect(), over);
 
 		const auto left = (_st.sliderPadding.left() - _text.maxWidth()) / 2;
-		const auto top = _st.dropdown.menu.itemPadding.top();
-		p.setPen(_st.dropdown.menu.itemFg);
+		const auto top = menu.itemPadding.top();
+		p.setPen(over ? menu.itemFgOver : menu.itemFg);
 		_text.drawLeftElided(p, left, top, _text.maxWidth(), width());
 	}, lifetime());
 

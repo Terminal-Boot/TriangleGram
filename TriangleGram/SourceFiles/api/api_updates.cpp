@@ -394,6 +394,11 @@ void Updates::channelDifferenceDone(
 	}, [&](const MTPDupdates_channelDifferenceTooLong &data) {
 		session().data().processUsers(data.vusers());
 		session().data().processChats(data.vchats());
+		Data::ApplyResponseTopics(
+			&session().data(),
+			data.vtopics(),
+			{},
+			channel);
 		const auto history = session().data().historyLoaded(channel->id);
 		if (history) {
 			history->setNotLoadedAtBottom();
@@ -415,7 +420,7 @@ void Updates::channelDifferenceDone(
 			forum->reloadTopics();
 		}
 	}, [&](const MTPDupdates_channelDifference &data) {
-		feedChannelDifference(data);
+		feedChannelDifference(channel, data);
 		channel->ptsInit(data.vpts().v);
 	});
 
@@ -436,9 +441,11 @@ void Updates::channelDifferenceDone(
 }
 
 void Updates::feedChannelDifference(
+		not_null<ChannelData*> channel,
 		const MTPDupdates_channelDifference &data) {
 	session().data().processUsers(data.vusers());
 	session().data().processChats(data.vchats());
+	Data::ApplyResponseTopics(&session().data(), data.vtopics(), {}, channel);
 
 	_handlingChannelDifference = true;
 	applyConvertToScheduledOnSend(data.vother_updates());
@@ -450,6 +457,7 @@ void Updates::feedChannelDifference(
 		data.vother_updates(),
 		SkipUpdatePolicy::SkipMessageIds);
 	_handlingChannelDifference = false;
+	Data::ApplyResponseTopics(&session().data(), data.vtopics(), {}, channel);
 }
 
 void Updates::channelDifferenceFail(
@@ -489,7 +497,12 @@ void Updates::differenceDone(const MTPupdates_Difference &result) {
 	} break;
 	case mtpc_updates_differenceSlice: {
 		const auto &d = result.c_updates_differenceSlice();
-		feedDifference(d.vusers(), d.vchats(), d.vnew_messages(), d.vother_updates());
+		feedDifference(
+			d.vusers(),
+			d.vchats(),
+			d.vnew_messages(),
+			d.vother_updates(),
+			d.vtopics());
 
 		const auto &s = d.vintermediate_state().c_updates_state();
 		setState(s.vpts().v, s.vdate().v, s.vqts().v, s.vseq().v);
@@ -503,7 +516,12 @@ void Updates::differenceDone(const MTPupdates_Difference &result) {
 	} break;
 	case mtpc_updates_difference: {
 		const auto &d = result.c_updates_difference();
-		feedDifference(d.vusers(), d.vchats(), d.vnew_messages(), d.vother_updates());
+		feedDifference(
+			d.vusers(),
+			d.vchats(),
+			d.vnew_messages(),
+			d.vother_updates(),
+			d.vtopics());
 
 		stateDone(d.vstate());
 	} break;
@@ -602,14 +620,17 @@ void Updates::feedDifference(
 		const MTPVector<MTPUser> &users,
 		const MTPVector<MTPChat> &chats,
 		const MTPVector<MTPMessage> &msgs,
-		const MTPVector<MTPUpdate> &other) {
+		const MTPVector<MTPUpdate> &other,
+		const MTPVector<MTPForumTopic> *topics) {
 	Core::App().checkAutoLock();
 	session().data().processUsers(users);
 	session().data().processChats(chats);
+	Data::ApplyResponseTopics(&session().data(), topics, msgs.v);
 	applyConvertToScheduledOnSend(other);
 	feedMessageIds(other);
 	session().data().processMessages(msgs, NewMessageType::Unread);
 	feedUpdateVector(other, SkipUpdatePolicy::SkipMessageIds);
+	Data::ApplyResponseTopics(&session().data(), topics, msgs.v);
 }
 
 void Updates::differenceFail(const MTP::Error &error) {
@@ -844,6 +865,7 @@ void Updates::channelRangeDifferenceDone(
 
 		_session->data().processUsers(d.vusers());
 		_session->data().processChats(d.vchats());
+		Data::ApplyResponseTopics(&_session->data(), d.vtopics(), {}, channel);
 
 		nextRequestPts = d.vdialog().match([&](const MTPDdialog &data) {
 			return data.vpts().value_or_empty();
@@ -858,7 +880,7 @@ void Updates::channelRangeDifferenceDone(
 	case mtpc_updates_channelDifference: {
 		const auto &d = result.c_updates_channelDifference();
 
-		feedChannelDifference(d);
+		feedChannelDifference(channel, d);
 
 		nextRequestPts = d.vpts().v;
 		isFinal = d.is_final();
@@ -1225,6 +1247,7 @@ void Updates::applyUpdatesNoPtsCheck(const MTPUpdates &updates) {
 				d.vreply_to() ? *d.vreply_to() : MTPMessageReplyHeader(),
 				d.vdate(),
 				d.vmessage(),
+				MTPVector<MTPTranscriptionTimestamp>(),
 				MTP_messageMediaEmpty(),
 				MTPReplyMarkup(),
 				MTP_vector<MTPMessageEntity>(d.ventities().value_or_empty()),
@@ -1270,6 +1293,7 @@ void Updates::applyUpdatesNoPtsCheck(const MTPUpdates &updates) {
 				d.vreply_to() ? *d.vreply_to() : MTPMessageReplyHeader(),
 				d.vdate(),
 				d.vmessage(),
+				MTPVector<MTPTranscriptionTimestamp>(),
 				MTP_messageMediaEmpty(),
 				MTPReplyMarkup(),
 				MTP_vector<MTPMessageEntity>(d.ventities().value_or_empty()),

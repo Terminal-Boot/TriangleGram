@@ -321,13 +321,12 @@ void Entry::notifyUnreadStateChange(const UnreadState &wasState) {
 }
 
 const Ui::Text::String &Entry::chatListNameText() const {
-	static auto applied = base::flat_map<const Entry*, int>();
 	const auto version = chatListNameVersion();
 	const auto generation = TgPlugins::Plugins::UiHookGeneration();
-	auto &seen = applied[this];
-	if (_chatListNameVersion < version || seen != generation) {
+	if (_chatListNameVersion < version
+		|| _chatListNameHookGeneration != generation) {
 		_chatListNameVersion = version;
-		seen = generation;
+		_chatListNameHookGeneration = generation;
 		auto name = chatListName();
 		const auto history = asHistory();
 		if (history && TgPlugins::Plugins::HasUiHook(u"dialog_name"_q)) {

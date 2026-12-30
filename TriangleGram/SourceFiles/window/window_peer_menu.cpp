@@ -180,6 +180,7 @@ void ShareBotGame(
 					bot->inputUser(),
 					MTP_string(shortName))),
 			MTP_string(),
+			MTPVector<MTPTranscriptionTimestamp>(),
 			MTP_long(randomId),
 			MTPReplyMarkup(),
 			MTPVector<MTPMessageEntity>(),

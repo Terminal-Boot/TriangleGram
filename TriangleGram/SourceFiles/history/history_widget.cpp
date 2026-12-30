@@ -5552,14 +5552,20 @@ void HistoryWidget::delayedShowAt(
 	});
 }
 
+void HistoryWidget::repaintScrollBackdrop() {
+	if (TriangleGramUiSettings::isFrostedChatBars()) {
+		_topBar->update();
+		updateField();
+	}
+}
+
 void HistoryWidget::handleScroll() {
 	if (!_itemsRevealHeight) {
 		preloadHistoryIfNeeded();
 	}
 	visibleAreaUpdated();
 	if (TriangleGramUiSettings::isFrostedChatBars()) {
-		_topBar->update();
-		updateField();
+		_scrollBackdrop.request();
 	}
 	if (!_itemsRevealHeight) {
 		updatePinnedViewer();

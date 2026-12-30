@@ -16,6 +16,7 @@
 #include "styles/style_passport.h"
 #include "ui/boxes/confirm_box.h"
 #include "ui/effects/ripple_animation.h"
+#include "settings/settings_row_surface.h"
 #include "ui/painter.h"
 #include "ui/text/text_entity.h"
 #include "ui/text/text_options.h"
@@ -306,7 +307,7 @@ void Rows::ensureRippleBySelection(not_null<Row*> row, Selection selected) {
 	if (ripple) {
 		return;
 	}
-	auto mask = Ui::RippleAnimation::RectMask({width(), row->height});
+	auto mask = ::Settings::RowSurface::RippleMask({ width(), row->height });
 	ripple = std::make_unique<Ui::RippleAnimation>(
 		st::defaultRippleAnimation,
 		std::move(mask),
@@ -616,7 +617,10 @@ void Rows::paintEvent(QPaintEvent *e) {
 
 		const auto selected = (selectedIndex == i);
 		if (selected && !row.removed) {
-			p.fillRect(0, 0, width(), row.height, st::windowBgOver);
+			::Settings::RowSurface::Paint(
+				p,
+				QSize(width(), row.height),
+				st::windowBgOver->c);
 		}
 
 		if (row.ripple) {

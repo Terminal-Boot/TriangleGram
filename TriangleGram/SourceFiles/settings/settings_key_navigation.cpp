@@ -2,6 +2,7 @@
 
 #include "base/invoke_queued.h"
 #include "settings/settings_common.h"
+#include "settings/settings_row_surface.h"
 #include "ui/widgets/buttons.h"
 #include "ui/widgets/checkbox.h"
 #include "ui/widgets/continuous_sliders.h"
@@ -338,6 +339,8 @@ void KeyNavigation::updateHighlight() {
 				p.setPen(Qt::NoPen);
 				p.setBrush(st::windowBgOver);
 				p.drawRoundedRect(raw->rect(), radius, radius);
+			} else if (TriangleGramUiSettings::isModernUi()) {
+				RowSurface::Paint(p, raw->size(), st::windowBgOver->c);
 			} else {
 				p.fillRect(clip, st::windowBgOver);
 			}

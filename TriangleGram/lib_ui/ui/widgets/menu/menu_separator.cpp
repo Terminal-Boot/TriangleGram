@@ -1,5 +1,6 @@
 #include "ui/widgets/menu/menu_separator.h"
 
+#include "trianglegram/trianglegram_ui_settings.h"
 #include "ui/painter.h"
 #include "styles/style_widgets.h"
 
@@ -24,12 +25,19 @@ Separator::Separator(
 		Painter p(this);
 
 		p.fillRect(0, 0, width(), _height, _bg);
-		p.fillRect(
-			_padding.left(),
-			_padding.top(),
-			width() - _padding.left() - _padding.right(),
-			_lineWidth,
-			_fg);
+		const auto modern = TriangleGramUiSettings::isModernUi();
+		const auto inset = modern ? style::ConvertScale(16) : 0;
+		const auto left = std::max(_padding.left(), inset);
+		const auto right = std::max(_padding.right(), inset);
+		const auto line = modern ? std::min(_lineWidth, st::lineWidth) : _lineWidth;
+		if (width() > left + right && line > 0) {
+			p.fillRect(
+				left,
+				_padding.top() + (_lineWidth - line) / 2,
+				width() - left - right,
+				line,
+				_fg);
+		}
 	}, lifetime());
 }
 

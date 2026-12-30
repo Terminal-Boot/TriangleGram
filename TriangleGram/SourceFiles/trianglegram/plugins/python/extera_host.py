@@ -2538,6 +2538,8 @@ def _init(args):
             level=int(args.get("sandbox_level", 0) or 0))
         sys.modules.pop("tg_sandbox", None)
     load_all()
+    if not args.get("include_list", True):
+        return []
     return [r.info() for r in _records.values()]
 
 
