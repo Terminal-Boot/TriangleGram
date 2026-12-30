@@ -2,6 +2,7 @@
 #include "trianglegram/data/messages_storage.h"
 
 #include "trianglegram/data/trianglegram_database.h"
+#include "trianglegram/data/deleted_media.h"
 #include "trianglegram/utils/trianglegram_mapper.h"
 #include "trianglegram/utils/telegram_helpers.h"
 #include "base/unixtime.h"
@@ -115,13 +116,15 @@ void LoadDeletedPage(
 						.from = sender,
 						.replyTo = FullReplyTo{
 							.messageId = message.replyMessageId
-								? FullMsgId(weak->peer->id, MsgId(message.replyMessageId))
+								? FullMsgId(message.replyPeerId
+									? PeerId(message.replyPeerId) : weak->peer->id,
+									MsgId(message.replyMessageId))
 								: FullMsgId(),
 							.topicRootId = MsgId(message.topicId),
 						},
 						.date = message.date,
 						.groupedId = uint64(message.groupedId),
-					}, text, MTP_messageMediaEmpty());
+					}, text, storedDeletedMedia(message));
 					item->setDeleted();
 					item->markDeletedAnimated();
 				}
@@ -193,11 +196,7 @@ void map(not_null<HistoryItem*> item, TriangleGramMessageBase &message) {
 	message.groupedId = item->groupId().raw();
 	message.peerId = item->history()->peer->id.value & PeerId::kChatTypeMask;
 	message.fromId = item->from()->id.value;
-	if (item->topic()) {
-		message.topicId = item->topicRootId().bare;
-	} else {
-		message.topicId = 0;
-	}
+	message.topicId = item->topicRootId().bare;
 	message.messageId = item->id.bare;
 	message.date = item->date();
 	message.flags = TriangleGramMapper::mapItemFlagsToMTPFlags(item);
@@ -220,6 +219,13 @@ void map(not_null<HistoryItem*> item, TriangleGramMessageBase &message) {
 	message.replyPeerId = 0;
 	message.replyTopId = 0;
 	message.replyForumTopic = false;
+	if (const auto reply = item->Get<HistoryMessageReply>()) {
+		const auto &fields = reply->fields();
+		message.replyMessageId = fields.messageId.bare;
+		message.replyPeerId = fields.externalPeerId.value;
+		message.replyTopId = fields.topMessageId.bare;
+		message.replyForumTopic = fields.topicPost;
+	}
 	message.entityCreateDate = base::unixtime::now();
 
 	auto serializedText = TriangleGramMapper::serializeTextWithEntities(item);
@@ -228,6 +234,10 @@ void map(not_null<HistoryItem*> item, TriangleGramMessageBase &message) {
 
 	message.mediaPath = "/";
 	message.documentType = 0;
+	if (const auto saved = item->Get<SavedDeletedMedia>()) {
+		message.documentType = -1;
+		message.documentSerialized = saved->serialized;
+	}
 }
 
 void addEditedMessage(not_null<HistoryItem *> item) {
@@ -269,7 +279,7 @@ void addDeletedMessage(not_null<HistoryItem*> item) {
 	DeletedMessage message{};
 	map(item, message);
 
-	if (message.text.empty()) {
+	if (message.text.empty() && message.documentSerialized.empty()) {
 		return;
 	}
 

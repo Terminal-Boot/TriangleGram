@@ -4,6 +4,7 @@
 #include "history/history_item.h"
 #include "api/api_text_entities.h"
 #include "trianglegram/data/entities.h"
+#include "trianglegram/data/deleted_media.h"
 #include "trianglegram/ui/message_history/history_inner.h"
 #include "trianglegram/utils/trianglegram_mapper.h"
 #include "base/unixtime.h"
@@ -101,7 +102,7 @@ void GenerateItems(
 																: QString("unknown user: %1").arg(message.fromId),
 									},
 									std::move(text),
-									MTP_messageMediaEmpty());
+									TriangleGramMessages::storedDeletedMedia(message));
 	};
 
 	const auto addSimpleTextMessage = [&](TextWithEntities &&text)

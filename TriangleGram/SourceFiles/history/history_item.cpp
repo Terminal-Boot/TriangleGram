@@ -1,4 +1,5 @@
 #include "history/history_item.h"
+#include "trianglegram/data/deleted_media.h"
 
 #include "api/api_premium.h"
 #include "api/api_sensitive_content.h"
@@ -2529,6 +2530,15 @@ void HistoryItem::applyEdition(HistoryMessageEdition &&edition) {
 	}
 	if (!edition.useSameForwards) {
 		setForwardsCount(edition.forwards);
+	}
+	if (edition.mtpMedia) {
+		auto saved = TriangleGramMessages::serializeDeletedMedia(*edition.mtpMedia);
+		if (saved.empty()) {
+			RemoveComponents(TriangleGramMessages::SavedDeletedMedia::Bit());
+		} else {
+			AddComponents(TriangleGramMessages::SavedDeletedMedia::Bit());
+			Get<TriangleGramMessages::SavedDeletedMedia>()->serialized = std::move(saved);
+		}
 	}
 	const auto mediaCheck = edition.mtpMedia
 		? CheckMessageMedia(*edition.mtpMedia)
@@ -6367,6 +6377,13 @@ void HistoryItem::createServiceFromMtp(const MTPDmessageService &message) {
 }
 
 void HistoryItem::setMedia(const MTPMessageMedia &media) {
+	auto saved = TriangleGramMessages::serializeDeletedMedia(media);
+	if (saved.empty()) {
+		RemoveComponents(TriangleGramMessages::SavedDeletedMedia::Bit());
+	} else {
+		AddComponents(TriangleGramMessages::SavedDeletedMedia::Bit());
+		Get<TriangleGramMessages::SavedDeletedMedia>()->serialized = std::move(saved);
+	}
 	_media = CreateMedia(this, media);
 	checkStoryForwardInfo();
 	checkBuyButton();

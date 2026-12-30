@@ -50,6 +50,8 @@ int main(int argc, char *argv[]) {
 				row.messageId = i;
 				row.topicId = i % 2 ? 7 : 8;
 				row.text = "PRIVATE_DELETED_PERSISTENCE_TEST";
+				row.documentType = -1;
+				row.documentSerialized = {'m', 'e', 'd', 'i', 'a', '\0', char(0xff)};
 				TriangleGramDatabase::addDeletedMessage(row);
 				TriangleGramDatabase::addDeletedMessage(row);
 			}
@@ -71,6 +73,8 @@ int main(int argc, char *argv[]) {
 				for (const auto &row : page) {
 					Check(row.userId == 321 && row.dialogId == 654);
 					Check(row.text == "PRIVATE_DELETED_PERSISTENCE_TEST");
+					Check(row.documentType == -1);
+					Check(row.documentSerialized == std::vector<char>({'m', 'e', 'd', 'i', 'a', '\0', char(0xff)}));
 					Check(seen.insert(row.messageId).second);
 					Check(cursor == 0 || row.messageId < cursor);
 				}
