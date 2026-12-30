@@ -1,0 +1,60 @@
+--- a/source/modules/PeMutator.cs
++++ b/source/modules/PeMutator.cs
+@@ -74,42 +74,10 @@
+         /// Registers all mutation modules in the order they should be applied.
+         /// </summary>
+         private void RegisterModules() {
+-            IAstralPeModule[]? targetedObfuscationModules = [
+-                new FreePascalCompilerMutator(),
+-                new LegacyVbCompilerMutator(),
+-                new DelphiLazarusMutator(),
+-                new GoCompilerMutator(),
+-                new UpxPackerMutator()
+-            ];
+-
+-            IAstralPeModule[]? standartObfuscationModules = [
+-                new LinkerVersionInfoWiper(),
+-                new LargeAddressAwareSetter(),
+-                new MemoryReserveExpander(),
+-                new MinimumOsVersionWiper(),
+-                new WinAuthSignStripper(),
+-                new OriginalNameWiper(),
+-                new EntryPointPatcher(),
+-                new PermissionsSetter(),
+-                new RichHeaderWiper(),
+-                new LoadConfigWiper(),
+-                new DosStubPatcher(),
+-                new DataDirCleaner(),
+-                new TimestampWiper(),
+-                new ChecksumWiper(),
+-                new ImportMutator(),
+-                new DebugStripper(),
+-                new RelocRemover(),
+-                new TlsCleaner(),
+-                new ExportFaker(),
+-                new SectionNameWiper() // Must be last
+-            ];
+-
+-            foreach (IAstralPeModule? module in targetedObfuscationModules)
+-                modules.Add(module);
+-
+-            foreach (IAstralPeModule? module in standartObfuscationModules)
+-                modules.Add(module);
++            modules.Add(new TimestampWiper());
++            modules.Add(new RichHeaderWiper());
++            modules.Add(new ChecksumWiper());
++            modules.Add(new LinkerVersionInfoWiper());
+         }
+ 
+         /// <summary>
+--- a/source/modules/PeMutator_modules/LinkerVersionInfoWiper.cs
++++ b/source/modules/PeMutator_modules/LinkerVersionInfoWiper.cs
+@@ -49,7 +49,7 @@
+                 throw new IndexOutOfRangeException("Version info offset is outside of file bounds.");
+ 
+             // Erase version resource bytes.
+-            Array.Clear(raw, versionOffset, 6);
++            Array.Clear(raw, versionOffset, 2);
+         }
+     }
+ }
