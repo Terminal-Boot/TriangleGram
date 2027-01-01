@@ -1,0 +1,8 @@
+cmake_minimum_required(VERSION 3.25)
+project(InstallerRuntime NONE)
+add_custom_target(TriangleGram)
+set(output_folder "${CMAKE_BINARY_DIR}/staged")
+include("${CMAKE_CURRENT_LIST_DIR}/../../TriangleGram/cmake/stage_python.cmake")
+set(runtime "${CMAKE_BINARY_DIR}/../Release/python")
+trianglegram_copy_runtime(trianglegram_python "${runtime}" python)
+trianglegram_copy_runtime(trianglegram_extera "${runtime}/extera" python/extera)

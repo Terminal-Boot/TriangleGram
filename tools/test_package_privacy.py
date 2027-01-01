@@ -1,8 +1,17 @@
+import hashlib
+import struct
 import subprocess
 import tempfile
 import unittest
 import zipfile
 from pathlib import Path
+from unittest.mock import patch
+
+
+if __package__:
+    from . import github_release
+else:
+    import github_release
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -72,6 +81,71 @@ trianglegram_copy_runtime(trianglegram_extera "${{CMAKE_SOURCE_DIR}}/plugins" py
                 log = self.command(*build, success=False)
                 self.assertIn("Refusing user data", log)
                 self.assertFalse((root / "extera/extra.py").exists())
+
+    def test_publish_windows_release(self):
+        version = github_release.project_version()
+        major, rest = divmod(int(version), 1000000)
+        display = f'{major}.{rest // 1000}.{rest % 1000}'
+        installer = f'TriangleGram-Setup-{display}-x64-unsigned.exe'
+        update = f'td-update-win-x64-{version}'
+        self.write(installer)
+        self.write('win-x64.txt', version.encode())
+        self.write('private.pem')
+        self.write('portable.zip')
+        self.write('notes.md', b'Changes')
+        self.write(update, b'broken')
+        with self.assertRaisesRegex(ValueError, 'stable Windows'):
+            github_release.release_assets(self.work, version, True)
+        header = struct.pack('<4sIBBBQ', b'TDUP', 2, 0, 0, 1, int(version) << 32)
+        packed = header + b'fixture payload'
+        self.write(update + '.sha256', hashlib.sha256(packed).hexdigest().encode())
+        self.write(update, header)
+        with self.assertRaisesRegex(ValueError, 'verified Packer output'):
+            github_release.release_assets(self.work, version, True)
+        self.write(update, packed)
+        self.write('win-x64.txt', (version + '\n\n').encode())
+        with self.assertRaisesRegex(ValueError, 'does not match'):
+            github_release.release_assets(self.work, version, True)
+        self.write('win-x64.txt', version.encode())
+        with patch.object(github_release, 'verify_version'), patch.object(subprocess, 'run') as run:
+            github_release.publish(self.work, self.work / 'notes.md', True)
+        command, = run.call_args.args
+        self.assertIn(f'v{display}', command)
+        self.assertIn('--verify-tag', command)
+        self.assertIn(f'/v{display}/{installer}', run.call_args.kwargs['input'].decode())
+        files = [installer, update, 'win-x64.txt']
+        self.assertEqual([p.name for p in command if isinstance(p, Path)], files + ['SHA256SUMS.txt'])
+        self.assertEqual((self.work / 'SHA256SUMS.txt').read_bytes(), b''.join(
+            f'{hashlib.sha256((self.work / name).read_bytes()).hexdigest()}  {name}\n'.encode()
+            for name in files))
+
+    def test_installer_rejects_bad_archive(self):
+        archive = self.work / 'client.zip'
+        with zipfile.ZipFile(archive, 'w') as package:
+            package.writestr('TriangleGram/python/../TriangleGram.exe', b'fixture')
+        with self.assertRaisesRegex(ValueError, 'checksum mismatch'):
+            github_release.installer_from_zip(archive, '0' * 64, None, self.work, True)
+        digest = hashlib.sha256(archive.read_bytes()).hexdigest()
+        with self.assertRaisesRegex(ValueError, 'Invalid ZIP entry'):
+            github_release.installer_from_zip(archive, digest, None, self.work, True)
+
+    def test_installer_and_update_runtime(self):
+        self.write("TriangleGram/trianglegram_python.files", b"python312.dll\npython312.zip\n")
+        self.write("TriangleGram/trianglegram_extera.files", b"base_plugin.py\n")
+        for path in ("python312.dll", "python312.zip", "extera/base_plugin.py"):
+            self.write("Release/python/" + path)
+        build = self.work / "Release"
+        github_release.check_runtime(build)
+        self.write("Release/python/tdata/key_datas")
+        with self.assertRaisesRegex(ValueError, "Unexpected or missing"):
+            github_release.check_runtime(build)
+        (build / "python/tdata/key_datas").unlink()
+        self.write("Release/python/extera/base_plugin.py", b"TDF$fixture")
+        with self.assertRaisesRegex(ValueError, "Refusing user data"):
+            github_release.check_runtime(build)
+        (build / "python/extera/base_plugin.py").unlink()
+        with self.assertRaisesRegex(ValueError, "Unexpected or missing"):
+            github_release.check_runtime(build)
 
     def test_windows_portable(self):
         batch = (APP / "build/build.bat").read_text(encoding="utf-8")

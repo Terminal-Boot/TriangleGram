@@ -368,7 +368,7 @@ bool update() {
 			} while (copyTries < 100);
 			if (!copyResult) {
 				const auto error = FormatUpdateError(
-					L"Failed to update Telegram :(\nCould not copy:\n"
+					L"Failed to update TriangleGram :(\nCould not copy:\n"
 						+ fname + L"\nTo:\n" + tofname,
 					errorCode);
 				writeLog(error);
@@ -390,58 +390,36 @@ bool update() {
 }
 
 void updateRegistry() {
-	if (versionNum && versionNum != 0x7FFFFFFF && versionNum != 0x7FFFFFFE) {
-		writeLog(L"Updating registry..");
-		versionStr[versionLen / 2] = 0;
-		HKEY rkey;
-		LSTATUS status = RegOpenKeyEx(HKEY_CURRENT_USER, L"Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\{53F49750-6209-4FBF-9CA8-7A333C87D1ED}_is1", 0, KEY_QUERY_VALUE | KEY_SET_VALUE, &rkey);
-		if (status == ERROR_SUCCESS) {
-			writeLog(L"Checking registry install location..");
-			static const int bufSize = 4096;
-			DWORD locationType, locationSize = bufSize * 2;
-			WCHAR locationStr[bufSize], exp[bufSize];
-			if (RegQueryValueEx(rkey, L"InstallLocation", 0, &locationType, (BYTE*)locationStr, &locationSize) == ERROR_SUCCESS) {
-				locationSize /= 2;
-				if (locationStr[locationSize - 1]) {
-					locationStr[locationSize++] = 0;
-				}
-				if (locationType == REG_EXPAND_SZ) {
-					DWORD copy = ExpandEnvironmentStrings(locationStr, exp, bufSize);
-					if (copy <= bufSize) {
-						memcpy(locationStr, exp, copy * sizeof(WCHAR));
-					}
-				}
-				if (locationType == REG_EXPAND_SZ || locationType == REG_SZ) {
-					if (PathCanonicalize(exp, locationStr)) {
-						memcpy(locationStr, exp, bufSize * sizeof(WCHAR));
-						if (GetFullPathName(L".", bufSize, exp, 0) < bufSize) {
-							wstring installpath = locationStr, mypath = exp;
-							if (installpath == mypath + L"\\" || true) {
-								WCHAR nameStr[bufSize], dateStr[bufSize], publisherStr[bufSize], icongroupStr[bufSize];
-								SYSTEMTIME stLocalTime;
-								GetLocalTime(&stLocalTime);
-								RegSetValueEx(rkey, L"DisplayVersion", 0, REG_SZ, (const BYTE*)versionStr, ((versionLen / 2) + 1) * sizeof(WCHAR));
-								wsprintf(nameStr, L"TriangleGram");
-								RegSetValueEx(rkey, L"DisplayName", 0, REG_SZ, (const BYTE*)nameStr, (wcslen(nameStr) + 1) * sizeof(WCHAR));
-								wsprintf(publisherStr, L"Telegram FZ-LLC");
-								RegSetValueEx(rkey, L"Publisher", 0, REG_SZ, (const BYTE*)publisherStr, (wcslen(publisherStr) + 1) * sizeof(WCHAR));
-								wsprintf(icongroupStr, L"TriangleGram");
-								RegSetValueEx(rkey, L"Inno Setup: Icon Group", 0, REG_SZ, (const BYTE*)icongroupStr, (wcslen(icongroupStr) + 1) * sizeof(WCHAR));
-								wsprintf(dateStr, L"%04d%02d%02d", stLocalTime.wYear, stLocalTime.wMonth, stLocalTime.wDay);
-								RegSetValueEx(rkey, L"InstallDate", 0, REG_SZ, (const BYTE*)dateStr, (wcslen(dateStr) + 1) * sizeof(WCHAR));
+	if (!versionNum || versionNum == 0x7FFFFFFF || versionNum == 0x7FFFFFFE
+		|| !versionLen || versionLen % sizeof(WCHAR)
+		|| versionLen >= sizeof(versionStr)) {
+		return;
+	}
+	constexpr auto key = L"Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\"
+		L"{49D63291-FCF1-42D2-AE5C-8B97630FBA81}_is1";
+	HKEY handle = nullptr;
+	if (RegOpenKeyEx(HKEY_CURRENT_USER, key, 0,
+			KEY_QUERY_VALUE | KEY_SET_VALUE, &handle) != ERROR_SUCCESS) {
+		return;
+	}
 
-								const WCHAR *appURL = L"https://desktop.telegram.org";
-								RegSetValueEx(rkey, L"HelpLink", 0, REG_SZ, (const BYTE*)appURL, (wcslen(appURL) + 1) * sizeof(WCHAR));
-								RegSetValueEx(rkey, L"URLInfoAbout", 0, REG_SZ, (const BYTE*)appURL, (wcslen(appURL) + 1) * sizeof(WCHAR));
-								RegSetValueEx(rkey, L"URLUpdateInfo", 0, REG_SZ, (const BYTE*)appURL, (wcslen(appURL) + 1) * sizeof(WCHAR));
-							}
-						}
-					}
-				}
-			}
-			RegCloseKey(rkey);
+	// A portable copy can share the user profile with an installed copy.
+	WCHAR location[4096] = {};
+	DWORD size = sizeof(location);
+	if (RegGetValue(handle, nullptr, L"InstallLocation", RRF_RT_REG_SZ,
+			nullptr, location, &size) == ERROR_SUCCESS && *location) {
+		auto installed = wstring(location);
+		if (installed.back() != L'\\') {
+			installed += L'\\';
+		}
+		if (equal(installed, updateTo)) {
+			versionStr[versionLen / sizeof(WCHAR)] = 0;
+			RegSetValueEx(handle, L"DisplayVersion", 0, REG_SZ,
+				reinterpret_cast<const BYTE*>(versionStr),
+				versionLen + sizeof(WCHAR));
 		}
 	}
+	RegCloseKey(handle);
 }
 
 int APIENTRY wWinMain(HINSTANCE instance, HINSTANCE prevInstance, LPWSTR cmdParamarg, int cmdShow) {
@@ -542,7 +520,7 @@ int APIENTRY wWinMain(HINSTANCE instance, HINSTANCE prevInstance, LPWSTR cmdPara
 						processCreated);
 					if (error != ERROR_SUCCESS) {
 						writeLog(FormatUpdateError(
-							L"Could not finish closing Telegram; continuing with copy retries.",
+							L"Could not finish closing TriangleGram; continuing with copy retries.",
 							error));
 					}
 				}
