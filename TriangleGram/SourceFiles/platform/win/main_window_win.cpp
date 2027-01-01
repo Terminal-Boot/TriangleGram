@@ -42,6 +42,7 @@
 
 #include "trianglegram/trianglegram_settings.h"
 #include "trianglegram/ui/trianglegram_logo.h"
+#include "trianglegram/utils/windows_utils.h"
 #include "platform/win/windows_app_user_model_id.h"
 #include <QtCore/QDir>
 #include <propkey.h>
@@ -119,11 +120,19 @@ void UpdateTaskbarRelaunchIcon(HWND hWnd) {
 		PropVariantClear(&prop);
 	};
 
-	setString(AppUserModelId::Key(), AppUserModelId::Id());
+	const auto exe = QDir::toNativeSeparators(
+		QCoreApplication::applicationFilePath());
+	auto command = L"\"" + exe.toStdWString() + L"\"";
+	if (const auto args = TaskbarShortcutArguments(); !args.empty()) {
+		command += L" " + args;
+	}
+	setString(PKEY_AppUserModel_RelaunchCommand, command);
+	setString(PKEY_AppUserModel_RelaunchDisplayNameResource, L"TriangleGram");
 	setString(
 		PKEY_AppUserModel_RelaunchIconResource,
 		QDir::toNativeSeparators(TriangleGramAssets::appIcoPath()).toStdWString()
 			+ L",0");
+	setString(AppUserModelId::Key(), AppUserModelId::Id());
 	propertyStore->Commit();
 }
 
