@@ -20,7 +20,7 @@ public:
 		const style::FlatButton &st,
 		const style::icon &icon,
 		const style::icon &iconOver,
-		bool hasTextIcon);
+		bool isUpdateButton);
 
 	void setText(const QString &text);
 
@@ -36,11 +36,8 @@ private:
 	const style::FlatButton &_st;
 	const style::icon &_icon;
 	const style::icon &_iconOver;
-	const bool _hasTextIcon;
-	bool _quiet = false;
+	const bool _isUpdateButton;
 	std::unique_ptr<Ui::InfiniteRadialAnimation> _loading;
-
-	QImage _textIcon;
 
 };
 

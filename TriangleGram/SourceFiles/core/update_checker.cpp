@@ -1465,7 +1465,7 @@ private:
 	void startImplementation(
 		not_null<Implementation*> which,
 		std::unique_ptr<Checker> checker);
-	bool tryLoaders();
+	void tryLoaders();
 	void handleTimeout();
 	void checkerDone(
 		not_null<Implementation*> which,
@@ -1606,6 +1606,8 @@ bool Updater::percent() const {
 }
 
 void Updater::stop() {
+	_timer.cancel();
+	_retryTimer.cancel();
 	_httpImplementation = Implementation();
 	_mtpImplementation = Implementation();
 	_flatpakImplementation = Implementation{
@@ -1620,12 +1622,22 @@ void Updater::start(bool forceWait) {
 		return;
 	}
 
-	_timer.cancel();
 	if (!cAutoUpdate() || _action != Action::Waiting) {
 		return;
 	}
 
-	_retryTimer.cancel();
+	if (cManyInstance() && !Logs::DebugEnabled()) {
+		return;
+	}
+#ifdef Q_OS_WIN
+	if (forceWait) {
+		if (!_timer.isActive()) {
+			const auto seconds = 30 * 60 + (rand() % (30 * 60));
+			_timer.callOnce(seconds * crl::time(1000));
+		}
+		return;
+	}
+#else
 	const auto frequent = cAlphaVersion() || BuildIsCanary;
 	const auto constDelay = frequent
 		? kFrequentUpdateDelayConstPart
@@ -1644,10 +1656,13 @@ void Updater::start(bool forceWait) {
 			sendRequest = true;
 		}
 	}
-	if (cManyInstance() && !Logs::DebugEnabled()) {
+	if (!sendRequest && !KSandbox::isFlatpak()) {
+		_timer.callOnce((updateInSecs + 5) * crl::time(1000));
 		return;
 	}
-
+#endif
+	_timer.cancel();
+	_retryTimer.cancel();
 	if (KSandbox::isFlatpak()) {
 #if !defined Q_OS_WIN && !defined Q_OS_MAC
 		if (!_flatpakImplementation.checker) {
@@ -1656,14 +1671,12 @@ void Updater::start(bool forceWait) {
 				std::make_unique<FlatpakChecker>(_testing));
 		}
 #endif
-	} else if (sendRequest) {
+	} else {
 		_mtpImplementation.failed = true;
 		startImplementation(
 			&_httpImplementation,
 			std::make_unique<HttpChecker>(_testing));
 		_checking.fire({});
-	} else {
-		_timer.callOnce((updateInSecs + 5) * crl::time(1000));
 	}
 }
 
@@ -1735,18 +1748,15 @@ void Updater::handleTimeout() {
 		};
 		reset(_httpImplementation);
 		reset(_mtpImplementation);
-		if (!tryLoaders()) {
-			cSetLastUpdateCheck(0);
-			_timer.callOnce(kUpdaterTimeout);
-		}
+		tryLoaders();
 	} else if (_action == Action::Loading) {
 		_failed.fire({});
 	}
 }
 
-bool Updater::tryLoaders() {
+void Updater::tryLoaders() {
 	if (_httpImplementation.checker || _mtpImplementation.checker) {
-		return true;
+		return;
 	}
 	_retryTimer.cancel();
 
@@ -1776,13 +1786,11 @@ bool Updater::tryLoaders() {
 	if (KSandbox::isFlatpak()) {
 		if (_flatpakImplementation.failed) {
 			_failed.fire({});
-			return false;
 		} else {
 			tryOne(_flatpakImplementation);
 		}
 	} else if (_mtpImplementation.failed && _httpImplementation.failed) {
 		_failed.fire({});
-		return false;
 	} else if (!_mtpImplementation.loader) {
 		tryOne(_httpImplementation);
 	} else if (!_httpImplementation.loader) {
@@ -1793,7 +1801,6 @@ bool Updater::tryLoaders() {
 			: _httpImplementation);
 		_usingMtprotoLoader = !_usingMtprotoLoader;
 	}
-	return true;
 }
 
 void Updater::finalize(QString filepath) {
@@ -1854,8 +1861,13 @@ rpl::producer<> UpdateChecker::ready() const {
 	return _updater->ready();
 }
 
-void UpdateChecker::start(bool forceWait) {
-	_updater->start(forceWait);
+void UpdateChecker::start() {
+	_updater->start(Platform::IsWindows());
+}
+
+void UpdateChecker::checkNow() {
+	cSetLastUpdateCheck(0);
+	_updater->start(false);
 }
 
 void UpdateChecker::test() {
@@ -2107,8 +2119,7 @@ void UpdateApplication() {
 			}
 			window->widget()->showFromTray();
 		}
-		cSetLastUpdateCheck(0);
-		Core::UpdateChecker().start();
+		Core::UpdateChecker().checkNow();
 	}
 }
 

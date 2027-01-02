@@ -80,19 +80,12 @@ Name: "ua";      MessagesFile: "compiler:Languages\Ukrainian.isl"
 [Tasks]
 Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{cm:AdditionalIcons}"
 
-#ifdef ShortcutCheck
-Name: "checkonstart"; Description: "{cm:CheckOnStart}"; Flags: unchecked
-#endif
-
 [InstallDelete]
 Type: files; Name: "{code:PreviousShortcut}"; Check: LauncherShortcut('{code:PreviousShortcut}')
 Type: files; Name: "{userdesktop}\{#MyAppShortName}.lnk"; Tasks: not desktopicon; Check: LauncherShortcut('{userdesktop}\{#MyAppShortName}.lnk')
 Type: files; Name: "{app}\TriangleGramStart.exe"; Check: HadLauncher
 
 [Files]
-#ifdef ShortcutCheck
-Source: "{#ReleasePath}\TriangleGramStart.exe"; DestDir: "{app}"; Flags: ignoreversion; Tasks: checkonstart
-#endif
 Source: "{#ReleasePath}\TriangleGram.exe"; DestDir: "{app}"; Flags: ignoreversion
 Source: "{#ReleasePath}\Updater.exe"; DestDir: "{app}"; Flags: ignoreversion
 #if MyBuildTarget == "win64"
@@ -103,26 +96,15 @@ Source: "{#ReleasePath}\{#ModulesFolder}\d3d\d3dcompiler_47.dll"; DestDir: "{app
 #endif
 ; NOTE: Don't use "Flags: ignoreversion" on any shared system files
 
-#ifdef ShortcutCheck
-  #define LaunchExe "{code:LaunchPath}"
-#else
-  #define LaunchExe "{app}\" + MyAppExeName
-#endif
-
 [Icons]
 Name: "{group}\{#MyAppShortName}"; Filename: "{app}\{#MyAppExeName}"
-#ifdef ShortcutCheck
-Name: "{group}\{#MyAppShortName} (GitHub)"; Filename: "{app}\TriangleGramStart.exe"; IconFilename: "{app}\{#MyAppExeName}"; Tasks: checkonstart; Check: not WizardNoIcons
-#endif
 Name: "{group}\{cm:UninstallProgram,{#MyAppShortName}}"; Filename: "{uninstallexe}"
-Name: "{userdesktop}\{#MyAppShortName}"; Filename: "{#LaunchExe}"; IconFilename: "{app}\{#MyAppExeName}"; Tasks: desktopicon
+Name: "{userdesktop}\{#MyAppShortName}"; Filename: "{app}\{#MyAppExeName}"; IconFilename: "{app}\{#MyAppExeName}"; Tasks: desktopicon
 
 [Run]
-Filename: "{#LaunchExe}"; Description: "{cm:LaunchProgram,{#StringChange(MyAppShortName, '&', '&&')}}"; Flags: nowait postinstall skipifsilent
+Filename: "{app}\{#MyAppExeName}"; Description: "{cm:LaunchProgram,{#StringChange(MyAppShortName, '&', '&&')}}"; Flags: nowait postinstall skipifsilent
 
 [CustomMessages]
-CheckOnStart=Check GitHub via the Windows proxy from the desktop shortcut and an extra Start menu shortcut
-ru.CheckOnStart=Проверять GitHub через системный прокси при запуске с рабочего стола и отдельным ярлыком в меню «Пуск»
 NewerVersion=A newer version of TriangleGram is already installed in this folder.
 ru.NewerVersion=В этой папке уже установлена более новая версия TriangleGram.
 
@@ -168,15 +150,6 @@ begin
   end;
 end;
 
-#ifdef ShortcutCheck
-function LaunchPath(Param: String): String;
-begin
-  if WizardIsTaskSelected('checkonstart') then
-    Result := ExpandConstant('{app}\TriangleGramStart.exe')
-  else
-    Result := ExpandConstant('{app}\{#MyAppExeName}');
-end;
-#endif
 function PrepareToInstall(var NeedsRestart: Boolean): String;
 var
   Installed, Incoming: Int64;
