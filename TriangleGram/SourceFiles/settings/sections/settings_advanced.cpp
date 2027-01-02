@@ -1192,9 +1192,7 @@ void BuildUpdateSection(SectionBuilder &builder, bool atTop) {
 			.title = tr::lng_settings_check_now(),
 			.st = &st::settingsButtonNoIcon,
 			.onClick = [] {
-				Core::UpdateChecker checker;
-				cSetLastUpdateCheck(0);
-				checker.start();
+				Core::UpdateChecker().checkNow();
 			},
 			.keywords = { u"check"_q, u"update"_q, u"version"_q },
 		});
@@ -1238,9 +1236,10 @@ void BuildUpdateSection(SectionBuilder &builder, bool atTop) {
 				Core::UpdateChecker checker;
 				checker.stop();
 				if (toggled) {
-					cSetLastUpdateCheck(0);
+					checker.checkNow();
+				} else {
+					checker.start();
 				}
-				checker.start();
 			}, toggle->lifetime());
 		}
 
@@ -1518,9 +1517,10 @@ void SetupUpdate(not_null<Ui::VerticalLayout*> container) {
 			Core::UpdateChecker checker;
 			checker.stop();
 			if (toggled) {
-				cSetLastUpdateCheck(0);
+				checker.checkNow();
+			} else {
+				checker.start();
 			}
-			checker.start();
 		}, toggle->lifetime());
 	}
 
@@ -1537,10 +1537,7 @@ void SetupUpdate(not_null<Ui::VerticalLayout*> container) {
 	SetDefaultStatus(checker, texts, downloading, update, version);
 
 	check->addClickHandler([] {
-		Core::UpdateChecker checker;
-
-		cSetLastUpdateCheck(0);
-		checker.start();
+		Core::UpdateChecker().checkNow();
 	});
 	update->addClickHandler([] {
 		if (!Core::UpdaterDisabled()) {

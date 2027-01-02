@@ -30,7 +30,8 @@ public:
 	rpl::producer<> failed() const;
 	rpl::producer<> ready() const;
 
-	void start(bool forceWait = false);
+	void start();
+	void checkNow();
 	void stop();
 	void test();
 

@@ -28,10 +28,7 @@ dialogsSearchForNarrowFilters: IconButton(dialogsMenuToggle) {
 dialogsInstallUpdate: icon {{ "install_update", activeButtonFg }};
 dialogsInstallUpdateOver: icon {{ "install_update", activeButtonFgOver }};
 dialogsInstallUpdateIconSkip: 7px;
-dialogsInstallUpdateIconSize: 20px;
-dialogsInstallUpdateIconInnerMargin: 5px;
-dialogsInstallUpdateIconSide1: 5px;
-dialogsInstallUpdateIconSide2: 3px;
+dialogsInstallUpdatePadding: margins(8px, 4px, 8px, 4px);
 dialogsLoadMoreButton: FlatButton(dialogsUpdateButton) {
 	color: lightButtonFg;
 	overColor: lightButtonFg;

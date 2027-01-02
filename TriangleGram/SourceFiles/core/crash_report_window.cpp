@@ -8,6 +8,7 @@
 #include "core/version.h"
 #include "window/main_window.h"
 #include "platform/platform_specific.h"
+#include "base/platform/base_platform_info.h"
 #include "base/zlib_help.h"
 
 #include <QtWidgets/QFileDialog>
@@ -307,7 +308,7 @@ LastCrashedWindow::LastCrashedWindow(
 , _reportSaved(false)
 , _sendingState(crashdump.isEmpty() ? SendingNoReport : SendingUpdateCheck)
 , _updating(this)
-, _updaterData(Core::UpdaterDisabled()
+, _updaterData((Platform::IsWindows() || Core::UpdaterDisabled())
 	? nullptr
 	: std::make_unique<UpdaterData>(this))
 , _launch(std::move(launch)) {
@@ -458,10 +459,16 @@ LastCrashedWindow::LastCrashedWindow(
 			break;
 		}
 
-		cSetLastUpdateCheck(0);
-		checker.start();
+		checker.checkNow();
 	} else {
-		_updating.setText(u"Please check if there is a new version available."_q);
+		if (Platform::IsWindows() && !Core::UpdaterDisabled()) {
+			_updating.hide();
+			if (_sendingState == SendingNoReport) {
+				InvokeQueued(this, [=] { processContinue(); });
+			}
+		} else {
+			_updating.setText(u"Please check if there is a new version available."_q);
+		}
 		if (_sendingState != SendingNoReport) {
 			_sendingState = SendingNone;
 		}
@@ -925,8 +932,7 @@ void LastCrashedWindow::proxyUpdated() {
 					|| _sendingState == SendingUpdateCheck)))) {
 		Core::UpdateChecker checker;
 		checker.stop();
-		cSetLastUpdateCheck(0);
-		checker.start();
+		checker.checkNow();
 	} else if (_sendingState == SendingFail
 		|| _sendingState == SendingProgress) {
 		sendReport();
@@ -990,9 +996,7 @@ void LastCrashedWindow::setDownloadProgress(qint64 ready, qint64 total) {
 void LastCrashedWindow::updateRetry() {
 	Expects(_updaterData != nullptr);
 
-	cSetLastUpdateCheck(0);
-	Core::UpdateChecker checker;
-	checker.start();
+	Core::UpdateChecker().checkNow();
 }
 
 void LastCrashedWindow::updateSkip() {

@@ -97,7 +97,7 @@ def check_runtime(build):
             raise ValueError(f'Incomplete Python runtime: {name}')
 
 
-def installer(build, output, unsigned, shortcut_check=False):
+def installer(build, output, unsigned):
     if __package__:
         from .package_windows import check_pe
     else:
@@ -133,19 +133,9 @@ def installer(build, output, unsigned, shortcut_check=False):
     target = output / (name + '.exe')
     if target.exists():
         raise FileExistsError(target)
-    if shortcut_check:
-        subprocess.run([
-            'cl.exe', '/nologo', '/std:c++20', '/utf-8', '/MT', '/O2', '/EHsc',
-            '/W4', '/WX', '/DUNICODE', '/D_UNICODE', '/DNOMINMAX',
-            f'/I{ROOT / "TriangleGram/SourceFiles"}', str(ROOT / 'tools/windows_start.cpp'),
-            '/Fe:TriangleGramStart.exe', '/link', '/SUBSYSTEM:WINDOWS',
-            'winhttp.lib', 'version.lib', 'user32.lib', 'shell32.lib',
-        ], cwd=build, check=True)
-        check_pe(build / 'TriangleGramStart.exe')
     subprocess.run([
         compiler, '/Q', f'/O{output.resolve()}', f'/F{name}', '/DMyBuildTarget=win64',
         f'/DMyAppVersion={display}', f'/DMyAppVersionFull={display}', f'/DReleasePath={build}',
-        *(['/DShortcutCheck'] if shortcut_check else []),
         *(['/DUnsignedSetup'] if unsigned else []), str(ROOT / 'TriangleGram/build/setup.iss'),
     ], check=True)
     print(target.resolve())
@@ -196,7 +186,7 @@ def installer_from_zip(archive, sha256, d3d, output, unsigned):
             '/DELAYLOAD:user32.dll', '/DELAYLOAD:advapi32.dll',
             '/DELAYLOAD:shell32.dll', '/DELAYLOAD:ole32.dll',
         ], cwd=work, check=True)
-        installer(build, output, unsigned, shortcut_check=True)
+        installer(build, output, unsigned)
 
 
 def package(build, keys, output):

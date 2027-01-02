@@ -23,8 +23,8 @@ IDI_ICON1               ICON                    "..\\art\\icon256.ico"
 
 
 VS_VERSION_INFO VERSIONINFO
- FILEVERSION 7,4,7,0
- PRODUCTVERSION 7,4,7,0
+ FILEVERSION 7,4,8,0
+ PRODUCTVERSION 7,4,8,0
  FILEFLAGSMASK 0x3fL
 #ifdef _DEBUG
  FILEFLAGS 0x1L
@@ -41,10 +41,10 @@ BEGIN
         BEGIN
             VALUE "CompanyName", "TriangleGram contributors"
             VALUE "FileDescription", "TriangleGram"
-            VALUE "FileVersion", "7.4.7.0"
+            VALUE "FileVersion", "7.4.8.0"
             VALUE "LegalCopyright", "Copyright (C) 2014-2026"
             VALUE "ProductName", "TriangleGram"
-            VALUE "ProductVersion", "7.4.7.0"
+            VALUE "ProductVersion", "7.4.8.0"
         END
     END
     BLOCK "VarFileInfo"
